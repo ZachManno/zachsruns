@@ -31,7 +31,7 @@ async function fetchApi<T>(
     throw new Error('Unauthorized');
   }
 
-  const data = await response.json();
+  const data = await parseJsonResponse(response);
 
   if (!response.ok) {
     const apiError = data as ApiError;
@@ -41,6 +41,28 @@ async function fetchApi<T>(
   }
 
   return data as T;
+}
+
+/**
+ * Read the response body as JSON. A non-JSON body (e.g. a Vercel timeout page) would otherwise
+ * surface as a cryptic parse error — Safari's "The string did not match the expected pattern."
+ */
+async function parseJsonResponse(response: Response): Promise<unknown> {
+  const text = await response.text();
+  if (!text) {
+    if (response.ok) return {};
+    throw new Error(`Request failed (${response.status}). Please try again.`);
+  }
+  try {
+    return JSON.parse(text);
+  } catch {
+    if (response.status === 504) {
+      throw new Error(
+        'The server took too long to respond. Your change may have been saved anyway — refresh to check before trying again.'
+      );
+    }
+    throw new Error(`Unexpected response from the server (${response.status}). Refresh to check whether your change was saved.`);
+  }
 }
 
 // Auth endpoints
