@@ -200,50 +200,109 @@ def _enqueue_email_local(to: str, subject: str, html_content: str, text_content:
     })
 
 
-def _enqueue_email_production(to: str, subject: str, html_content: str, text_content: str = None, delay_seconds: int = 0):
-    """Enqueue email for production (QStash)"""
-    if not QSTASH_TOKEN:
-        logger.error("QSTASH_TOKEN not configured - cannot enqueue email")
-        return False
-    
-    try:
+# QStash accepts up to 100 messages per batch request
+_QSTASH_BATCH_SIZE = 100
+_qstash_client = None
+_batch_state = threading.local()
+
+
+def _get_qstash_client():
+    """Create the QStash client once per process instead of once per email."""
+    global _qstash_client
+    if _qstash_client is None:
         from qstash import QStash
-        
-        qstash_client = QStash(QSTASH_TOKEN)
-        
-        email_data = {
+        _qstash_client = QStash(QSTASH_TOKEN)
+    return _qstash_client
+
+
+def _build_qstash_message(to: str, subject: str, html_content: str, text_content: str = None, delay_seconds: int = 0):
+    """Build the QStash publish arguments for one email job."""
+    message = {
+        'url': f"{APP_URL}/api/email-worker",
+        'body': {
             'to': to,
             'subject': subject,
             'html_content': html_content,
             'text_content': text_content
+        },
+    }
+
+    # QStash delay is in seconds; only add it if > 0 (QStash may not accept 0 delay)
+    if delay_seconds > 0:
+        message['delay'] = delay_seconds
+
+    # Add Vercel deployment protection bypass header if configured
+    bypass_secret = os.getenv('VERCEL_AUTOMATION_BYPASS_SECRET')
+    if bypass_secret:
+        message['headers'] = {
+            'x-vercel-protection-bypass': bypass_secret
         }
-        
-        worker_url = f"{APP_URL}/api/email-worker"
-        
-        # QStash delay parameter is in seconds (not milliseconds)
-        publish_kwargs = {
-            'url': worker_url,
-            'body': email_data,
-        }
-        
-        # Only add delay if > 0 (QStash may not accept 0 delay)
-        if delay_seconds > 0:
-            publish_kwargs['delay'] = delay_seconds
-        
-        # Add Vercel deployment protection bypass header if configured
-        bypass_secret = os.getenv('VERCEL_AUTOMATION_BYPASS_SECRET')
-        if bypass_secret:
-            publish_kwargs['headers'] = {
-                'x-vercel-protection-bypass': bypass_secret
-            }
-        
-        qstash_client.message.publish_json(**publish_kwargs)
-        
+
+    return message
+
+
+def _enqueue_email_production(to: str, subject: str, html_content: str, text_content: str = None, delay_seconds: int = 0):
+    """Enqueue email for production (QStash).
+
+    Inside a batched send (see _batched_send), the message is collected and published together
+    with the rest when the batch ends, instead of making one HTTP call to QStash per email.
+    """
+    if not QSTASH_TOKEN:
+        logger.error("QSTASH_TOKEN not configured - cannot enqueue email")
+        return False
+
+    message = _build_qstash_message(to, subject, html_content, text_content, delay_seconds)
+
+    pending = getattr(_batch_state, 'messages', None)
+    if pending is not None:
+        pending.append(message)
+        return True
+
+    try:
+        _get_qstash_client().message.publish_json(**message)
         logger.info(f"Email enqueued to QStash for {to} (delay: {delay_seconds}s)")
         return True
     except Exception as e:
         logger.error(f"Failed to enqueue email to QStash: {str(e)}")
         return False
+
+
+def _flush_qstash_batch(messages):
+    """Publish collected QStash messages in as few requests as possible."""
+    for start in range(0, len(messages), _QSTASH_BATCH_SIZE):
+        chunk = messages[start:start + _QSTASH_BATCH_SIZE]
+        try:
+            _get_qstash_client().message.batch_json(chunk)
+            logger.info(f"Enqueued {len(chunk)} emails to QStash in one batch")
+        except Exception as e:
+            recipients = ', '.join(m['body']['to'] for m in chunk)
+            logger.error(f"Failed to enqueue batch of {len(chunk)} emails to QStash ({recipients}): {str(e)}")
+
+
+def _batched_send(func):
+    """Collect every email a bulk send queues and publish them to QStash in one batch.
+
+    Publishing one-by-one made admin actions that email everyone (create run, announcement)
+    run past Vercel's 30s function limit after the data was already saved, so the browser
+    got a timeout page instead of JSON. Local delivery (in-process queue) is unaffected.
+    """
+    from functools import wraps
+
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        if not _should_use_qstash() or getattr(_batch_state, 'messages', None) is not None:
+            return func(*args, **kwargs)
+
+        _batch_state.messages = []
+        try:
+            return func(*args, **kwargs)
+        finally:
+            messages = _batch_state.messages
+            _batch_state.messages = None
+            if messages:
+                _flush_qstash_batch(messages)
+
+    return wrapper
 
 
 def _should_use_qstash():
@@ -403,6 +462,7 @@ def send_password_reset_email(user, reset_token):
     )
 
 
+@_batched_send
 def send_admin_new_user_notification(user, admin_users):
     """Send notification to all admin users when a new user signs up"""
     # Filter admin users for local testing
@@ -435,6 +495,7 @@ def send_admin_new_user_notification(user, admin_users):
     return success_count
 
 
+@_batched_send
 def send_run_created_email(run, recipients):
     """Send email to verified users when a new run is created"""
     # Filter recipients for local testing
@@ -476,6 +537,7 @@ def send_run_created_email(run, recipients):
     return success_count
 
 
+@_batched_send
 def send_run_reminder_email(run, recipients, reminder_message):
     """Send reminder email to confirmed and interested users"""
     # Filter recipients for local testing
@@ -512,6 +574,7 @@ def send_run_reminder_email(run, recipients, reminder_message):
     return success_count
 
 
+@_batched_send
 def send_run_completed_email(run, attendees):
     """Send completion summary email to all attendees"""
     # Filter recipients for local testing
@@ -549,6 +612,7 @@ def send_run_completed_email(run, attendees):
     return success_count
 
 
+@_batched_send
 def send_run_cancelled_email(run, recipients):
     """Send cancellation email to confirmed and interested users"""
     # Filter recipients for local testing
@@ -584,6 +648,7 @@ def send_run_cancelled_email(run, recipients):
     return success_count
 
 
+@_batched_send
 def send_run_modified_email(run, recipients, changes):
     """Send modification email to confirmed and interested users"""
     # Filter recipients for local testing
@@ -666,6 +731,7 @@ def send_run_modified_email(run, recipients, changes):
     return success_count
 
 
+@_batched_send
 def send_announcement_email(announcement_message, recipients):
     """Send announcement email to verified users"""
     # Filter recipients for local testing
@@ -717,6 +783,7 @@ def _status_label(status):
     return status
 
 
+@_batched_send
 def send_drop_request_email(run, requester, requested_status, admin_users):
     """Email admins that a confirmed player asked to drop inside the late window."""
     admin_users = _filter_recipients_for_local(admin_users)
@@ -759,6 +826,7 @@ def send_drop_request_email(run, requester, requested_status, admin_users):
     return success_count
 
 
+@_batched_send
 def send_spot_opened_email(run, recipients, requester):
     """Email confirmed and interested players that a late drop was approved."""
     recipients = _filter_recipients_for_local(recipients)
