@@ -6,6 +6,7 @@ import { useAuth } from '@/context/AuthContext';
 import { usersApi } from '@/lib/api';
 import { User } from '@/types';
 import BadgeIcon from '@/components/BadgeIcon';
+import RunStats from '@/components/RunStats';
 import Link from 'next/link';
 
 export default function UserProfilePage() {
@@ -127,25 +128,7 @@ export default function UserProfilePage() {
             )}
           </div>
 
-          {user.runs_attended_count !== undefined && (
-            <div className="mt-6 border-t border-court-800 pt-6">
-              <h2 className="heading-3 mb-3">Run Statistics</h2>
-              <div className="grid grid-cols-2 gap-3 md:gap-4">
-                <div className="stat-tile">
-                  <p className="stat-label">Runs Attended</p>
-                  <p className="stat-value mt-1 text-ember-400">{user.runs_attended_count || 0}</p>
-                </div>
-                <div className="stat-tile">
-                  <p className="stat-label">Attendance Rate</p>
-                  <p className="stat-value mt-1">
-                    {user.attendance_rate !== undefined && user.attendance_rate !== null
-                      ? `${user.attendance_rate}%`
-                      : '0%'}
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
+          <RunStats user={user} />
         </div>
       </div>
     </div>

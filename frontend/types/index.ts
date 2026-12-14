@@ -22,6 +22,10 @@ export interface User {
   };
   runs_attended_count?: number;
   attendance_rate?: number;
+  // Current-year stats; only sent by the community, /auth/me and public profile endpoints
+  stats_year?: number;
+  year_runs_attended_count?: number;
+  year_attendance_rate?: number | null;
   is_admin: boolean;
   is_verified: boolean;
   is_active: boolean;

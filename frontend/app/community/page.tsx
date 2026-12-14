@@ -8,6 +8,28 @@ import { User } from '@/types';
 import BadgeIcon from '@/components/BadgeIcon';
 import PageHeader from '@/components/PageHeader';
 
+// One set of run stats on a player card: label, run count, attendance rate
+const StatBlock = ({
+  label,
+  count,
+  rate,
+}: {
+  label: string;
+  count?: number;
+  rate?: number | null;
+}) => (
+  <div className="text-right">
+    <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">{label}</p>
+    <p className="mt-1 font-display text-lg font-bold leading-none text-ink">{count || 0}</p>
+    <p className="mt-0.5 text-[10px] uppercase tracking-wider text-zinc-500">
+      {count === 1 ? 'run' : 'runs'}
+    </p>
+    <p className="mt-1 text-xs text-zinc-400">
+      {rate !== undefined && rate !== null ? `${rate}%` : '0%'} rate
+    </p>
+  </div>
+);
+
 export default function CommunityPage() {
   const { user: currentUser, loading: authLoading } = useAuth();
   const router = useRouter();
@@ -103,19 +125,15 @@ export default function CommunityPage() {
               )}
             </div>
           </div>
-          <div className="shrink-0 text-right">
-            <p className="font-display text-lg font-bold leading-none text-ink">
-              {user.runs_attended_count || 0}
-            </p>
-            <p className="mt-0.5 text-[10px] uppercase tracking-wider text-zinc-500">
-              {user.runs_attended_count === 1 ? 'run' : 'runs'}
-            </p>
-            <p className="mt-1 text-xs text-zinc-400">
-              {user.attendance_rate !== undefined && user.attendance_rate !== null
-                ? `${user.attendance_rate}%`
-                : '0%'}{' '}
-              rate
-            </p>
+          <div className="flex shrink-0 gap-3">
+            {user.stats_year !== undefined && (
+              <StatBlock
+                label={String(user.stats_year)}
+                count={user.year_runs_attended_count}
+                rate={user.year_attendance_rate}
+              />
+            )}
+            <StatBlock label="All time" count={user.runs_attended_count} rate={user.attendance_rate} />
           </div>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-court-800 pt-3">

@@ -110,7 +110,7 @@ def login():
 @require_auth
 def get_current_user():
     """Get current authenticated user"""
-    user_dict = request.current_user.to_dict()
+    user_dict = request.current_user.to_dict(include_year_stats=True)
     user_dict['private_group_count'] = PrivateGroupMember.query.filter_by(
         user_id=request.current_user.id
     ).count()

@@ -26,7 +26,7 @@ class User(db.Model):
     # Relationships
     referrer = db.relationship('User', remote_side=[id], backref='referred_users')
     
-    def to_dict(self, include_no_shows=False):
+    def to_dict(self, include_no_shows=False, include_year_stats=False):
         from models import Run, RunParticipant
         # Public-only stats: count completed public runs and this user's attendance in them
         total_public_completed = Run.query.filter(
@@ -68,6 +68,30 @@ class User(db.Model):
             'created_at': self.created_at.isoformat() if self.created_at else None
         }
         
+        # Same public stats limited to the current calendar year (community + profile pages only)
+        if include_year_stats:
+            from datetime import date
+            from utils.app_time import local_today
+            year = local_today().year
+            in_year = Run.date.between(date(year, 1, 1), date(year, 12, 31))
+            year_public_completed = Run.query.filter(
+                Run.is_completed == True,
+                Run.private_group_id.is_(None),
+                in_year
+            ).count()
+            year_attended = db.session.query(RunParticipant).join(Run).filter(
+                Run.is_completed == True,
+                Run.private_group_id.is_(None),
+                in_year,
+                RunParticipant.user_id == self.id,
+                RunParticipant.attended == True
+            ).count()
+            result['stats_year'] = year
+            result['year_runs_attended_count'] = year_attended
+            result['year_attendance_rate'] = (
+                round(year_attended / year_public_completed * 100, 1) if year_public_completed > 0 else None
+            )
+
         # Only include no_shows_count if explicitly requested (for admin/internal use)
         if include_no_shows:
             result['no_shows_count'] = self.no_shows_count

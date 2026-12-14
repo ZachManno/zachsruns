@@ -104,7 +104,7 @@ def get_user_profile(user_id):
     
     # Return public profile (excludes no_shows_count by default)
     return jsonify({
-        'user': user.to_dict(include_no_shows=False)
+        'user': user.to_dict(include_no_shows=False, include_year_stats=True)
     }), 200
 
 @users_bp.route('/community', methods=['GET'])
@@ -117,7 +117,7 @@ def get_community():
     # Convert to dict with run_count (using runs_attended_count)
     user_data = []
     for user in users:
-        user_dict = user.to_dict()
+        user_dict = user.to_dict(include_year_stats=True)
         user_dict['run_count'] = user_dict['runs_attended_count']
         user_data.append(user_dict)
     
