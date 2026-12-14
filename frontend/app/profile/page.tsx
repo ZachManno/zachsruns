@@ -11,6 +11,7 @@ import UserBadge from '@/components/UserBadge';
 import RunCard from '@/components/RunCard';
 import BadgeIcon from '@/components/BadgeIcon';
 import RunStats from '@/components/RunStats';
+import RunCalendar from '@/components/RunCalendar';
 
 const THEME_OPTIONS: { value: Theme; label: string; hint: string }[] = [
   { value: 'dark', label: 'Dark', hint: 'Default court-side look' },
@@ -115,6 +116,7 @@ export default function ProfilePage() {
           </div>
 
           <RunStats user={user} />
+          <RunCalendar userId={user.id} />
         </div>
 
         {/* Appearance */}

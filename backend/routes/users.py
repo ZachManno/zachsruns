@@ -107,6 +107,32 @@ def get_user_profile(user_id):
         'user': user.to_dict(include_no_shows=False, include_year_stats=True)
     }), 200
 
+@users_bp.route('/<user_id>/attendance', methods=['GET'])
+def get_user_attendance(user_id):
+    """Dates of public completed runs a user attended, for the profile calendar.
+
+    Same rules as the profile run stats: public runs only, completed, attended.
+    """
+    user = User.query.get(user_id)
+    if not user:
+        return jsonify({'error': 'User not found'}), 404
+
+    rows = db.session.query(Run.date, Run.title).join(RunParticipant).filter(
+        Run.is_completed == True,
+        Run.private_group_id.is_(None),
+        RunParticipant.user_id == user.id,
+        RunParticipant.attended == True
+    ).order_by(Run.date, Run.start_time).all()
+
+    by_date = {}
+    for run_date, title in rows:
+        by_date.setdefault(run_date.isoformat(), []).append(title)
+
+    return jsonify({
+        'current_year': local_today().year,
+        'days': [{'date': d, 'count': len(t), 'titles': t} for d, t in by_date.items()]
+    }), 200
+
 @users_bp.route('/community', methods=['GET'])
 @require_auth
 def get_community():

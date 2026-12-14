@@ -140,3 +140,9 @@ export interface ApiError {
   code?: string;
 }
 
+// One day on the profile runs calendar (public completed runs the user attended)
+export interface AttendanceDay {
+  date: string; // YYYY-MM-DD
+  count: number;
+  titles: string[];
+}

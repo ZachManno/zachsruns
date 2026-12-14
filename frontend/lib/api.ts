@@ -1,5 +1,5 @@
 import { getToken, removeToken } from './auth';
-import { User, Run, Announcement, ApiError, Location, PrivateGroup, GroupCommunityMember, DropRequest } from '@/types';
+import { User, Run, Announcement, ApiError, Location, PrivateGroup, GroupCommunityMember, DropRequest, AttendanceDay } from '@/types';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || '';
 
@@ -184,6 +184,12 @@ export const usersApi = {
 
   getUserProfile: async (userId: string) => {
     return fetchApi<{ user: User }>(`/api/users/${userId}/profile`);
+  },
+
+  getUserAttendance: async (userId: string) => {
+    return fetchApi<{ current_year: number; days: AttendanceDay[] }>(
+      `/api/users/${userId}/attendance`
+    );
   },
 };
 
