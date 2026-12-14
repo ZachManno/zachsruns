@@ -118,21 +118,6 @@ export default function ManageBadgesPage() {
     }
   };
 
-  const handleBulkAssign = async (badge: 'regular') => {
-    if (!confirm(`Set all users to ${badge} badge?`)) return;
-
-    try {
-      const userIds = users.map((u) => u.id);
-      await adminApi.bulkAssignBadge(userIds, badge);
-      await fetchUsers();
-      setBadgeChanges({});
-      alert(`All users set to ${badge} badge`);
-    } catch (error: any) {
-      console.error('Failed to bulk assign:', error);
-      alert(error.message || 'Failed to bulk assign badges');
-    }
-  };
-
   if (authLoading || loading) {
     return (
       <div className="page">
@@ -165,12 +150,7 @@ export default function ManageBadgesPage() {
         </div>
 
         <div className="card glow-edge card-pad">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <h1 className="heading-1">Manage Badges</h1>
-            <button onClick={() => handleBulkAssign('regular')} className="btn btn-secondary self-start">
-              Set All to Regular
-            </button>
-          </div>
+          <h1 className="heading-1">Manage Badges</h1>
           <div className="accent-rule mt-5" />
 
           <div className="mt-6 max-w-sm">

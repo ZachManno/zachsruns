@@ -333,16 +333,6 @@ export const adminApi = {
     );
   },
 
-  bulkAssignBadge: async (userIds: string[], badge: 'regular') => {
-    return fetchApi<{ message: string; updated_count: number }>(
-      '/api/admin/users/bulk-badge',
-      {
-        method: 'POST',
-        body: JSON.stringify({ badge, user_ids: userIds }),
-      }
-    );
-  },
-
   getAllRuns: async () => {
     return fetchApi<{ runs: Run[] }>('/api/admin/runs');
   },
