@@ -8,6 +8,16 @@ import { User } from '@/types';
 import BadgeIcon from '@/components/BadgeIcon';
 import BackLink from '@/components/BackLink';
 
+const getDisplayName = (u: User) =>
+  u.first_name && u.last_name ? `${u.first_name} ${u.last_name}` : u.username;
+
+// Regular first, then +1, then no badge
+const BADGE_ORDER: Record<string, number> = { regular: 0, plus_one: 1 };
+const badgeRank = (u: User) => BADGE_ORDER[u.badge ?? ''] ?? 2;
+
+const byName = (a: User, b: User) =>
+  getDisplayName(a).localeCompare(getDisplayName(b), undefined, { sensitivity: 'base' });
+
 export default function ManageBadgesPage() {
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
@@ -16,6 +26,7 @@ export default function ManageBadgesPage() {
   const [updating, setUpdating] = useState<string | null>(null);
   const [badgeChanges, setBadgeChanges] = useState<Record<string, { badge: string | null; referredBy?: string }>>({});
   const [referrers, setReferrers] = useState<User[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
     if (!authLoading && (!user || !user.is_admin)) {
@@ -32,10 +43,14 @@ export default function ManageBadgesPage() {
     try {
       setLoading(true);
       const data = await adminApi.getUsers();
-      setUsers(data.users);
-      
-      // Get Regular users for referrer dropdown
-      const regularUsers = data.users.filter(
+      // Sort by saved badge (Regular, +1, none), then alphabetically by name
+      const sortedUsers = [...data.users].sort(
+        (a, b) => badgeRank(a) - badgeRank(b) || byName(a, b)
+      );
+      setUsers(sortedUsers);
+
+      // Get Regular users for referrer dropdown (already alphabetical)
+      const regularUsers = sortedUsers.filter(
         (u) => u.badge === 'regular'
       );
       setReferrers(regularUsers);
@@ -133,6 +148,15 @@ export default function ManageBadgesPage() {
     return null;
   }
 
+  const query = searchQuery.trim().toLowerCase();
+  const visibleUsers = query
+    ? users.filter(
+        (u) =>
+          getDisplayName(u).toLowerCase().includes(query) ||
+          u.username.toLowerCase().includes(query)
+      )
+    : users;
+
   return (
     <div className="page">
       <div className="mx-auto max-w-6xl">
@@ -142,17 +166,26 @@ export default function ManageBadgesPage() {
 
         <div className="card glow-edge card-pad">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <p className="eyebrow">Recognition</p>
-              <h1 className="heading-1 mt-2">Manage Badges</h1>
-            </div>
+            <h1 className="heading-1">Manage Badges</h1>
             <button onClick={() => handleBulkAssign('regular')} className="btn btn-secondary self-start">
               Set All to Regular
             </button>
           </div>
           <div className="accent-rule mt-5" />
 
-          <div className="mt-6 overflow-x-auto">
+          <div className="mt-6 max-w-sm">
+            <label htmlFor="badge-search" className="field-label">Search</label>
+            <input
+              id="badge-search"
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search by name..."
+              className="field-input"
+            />
+          </div>
+
+          <div className="mt-4 overflow-x-auto">
             <table className="data-table min-w-[720px]">
               <thead>
                 <tr>
@@ -164,10 +197,15 @@ export default function ManageBadgesPage() {
                 </tr>
               </thead>
               <tbody>
-                {users.map((u) => {
-                  const displayName = u.first_name && u.last_name
-                    ? `${u.first_name} ${u.last_name}`
-                    : u.username;
+                {visibleUsers.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="py-8 text-center text-sm text-zinc-500">
+                      No users match your search.
+                    </td>
+                  </tr>
+                )}
+                {visibleUsers.map((u) => {
+                  const displayName = getDisplayName(u);
                   
                   const change = badgeChanges[u.id];
                   const currentBadge = change?.badge !== undefined ? change.badge : u.badge;
