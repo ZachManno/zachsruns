@@ -6,6 +6,8 @@ import { useAuth } from '@/context/AuthContext';
 import Link from 'next/link';
 
 const EMAIL_WITH_DOMAIN_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+// New signups only; existing usernames with other characters are grandfathered.
+const USERNAME_PATTERN = /^[A-Za-z0-9]+$/;
 
 export default function SignupPage() {
   const [username, setUsername] = useState('');
@@ -21,6 +23,11 @@ export default function SignupPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+
+    if (!USERNAME_PATTERN.test(username)) {
+      setError('Username can only contain letters and numbers (no spaces or symbols).');
+      return;
+    }
 
     const trimmedEmail = email.trim();
 
@@ -63,8 +70,12 @@ export default function SignupPage() {
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 required
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 className="field-input"
               />
+              <p className="field-hint">Letters and numbers only.</p>
             </div>
 
             <div>
