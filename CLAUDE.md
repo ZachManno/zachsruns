@@ -46,7 +46,18 @@ say so in the PR and get Zach's OK before it's deployed anywhere, previews inclu
 
 ## How Claude tests
 
-**Backend — private test server (preferred).** Runs in the Linux VM behind `device_bash`, not on Zach's ports:
+**Claude Code desktop on Zach's Mac (Bash runs on the Mac itself).**
+- Zach's own servers are usually already running: backend on `127.0.0.1:5001`, frontend on `:3000`. Don't stop or
+  restart them; they're his.
+- Private backend for testing: copy the DB and run Flask from `backend/venv` (Python 3.12; system `python3` is 3.10,
+  so don't use it for the backend) on another port (e.g. 5055), pointed at the copy, with
+  `RESEND_API_KEY`/QStash vars unset so nothing is emailed. Stop only the process you started.
+- Node: Vercel builds with Node 24.x (`frontend/package.json` engines). Zach's Mac matches it with nvm (default 24);
+  Homebrew's Node 21 is still installed underneath, so a shell that hasn't loaded `~/.bash_profile` may show v21.
+  Don't `brew install node@24`: Homebrew has no bottles for his macOS 14 and would compile LLVM from source.
+- `frontend/next-env.d.ts` shows as modified after `next dev` (`.next/dev/types` path). It's generated noise: don't commit it.
+
+**Backend in the Linux VM (Cowork / `device_bash`), not on Zach's ports:**
 ```bash
 cp ~/mnt/ZachsRuns/backend/instance/zachs_runs.db ~/zr-test/zachs_runs.db   # fresh copy of his data
 nohup ~/zr-test/run_backend.sh > ~/zr-test/backend.log 2>&1 &                # serves :5055
@@ -77,9 +88,30 @@ and `~/zr-test/run_backend.sh` (see git history of this file / ask Claude to reb
 - Repo: `github.com/ZachManno/zachsruns`, default branch `master`. Vercel project `zachsruns`
   (team `team_Thq7h9AKurxwXhssROstOMGW`, project `prj_TcbqdeE16fx9GHWPvZGiRtN8DmCW`). Push to `master` = production deploy.
 - Claude works on a branch per change in its cloud clone, pushes, opens a PR (→ Vercel preview).
-  Zach merges; then `git pull` on his Mac.
+  Zach merges; then `git pull` on his Mac. In a local Claude Code session, ask Zach which branch to use before editing.
+- How Vercel builds it: the project's Root Directory is `frontend/`, and the real config is `frontend/vercel.json`
+  (the README's "vercel.json in root" is out of date). The build copies `../backend` into `frontend/backend`;
+  `/api/*` is rewritten to the single Python function `frontend/api/index.py` (imports `backend/app.py`, 30s max
+  duration, deps in `frontend/api/requirements.txt`). A backend dependency must be added there too, not only to
+  `backend/requirements.txt`.
+- On Vercel, no `NEXT_PUBLIC_API_URL` is set: the frontend calls `/api` on its own origin.
+- Previews have Vercel SSO protection (everything except `zachsruns.vercel.app`). Read them with the Vercel MCP
+  (`web_fetch_vercel_url` / `get_access_to_vercel_url`), not a plain fetch.
+- Production debugging (read-only): Vercel MCP `get_runtime_errors` then `get_runtime_logs` for project
+  `prj_TcbqdeE16fx9GHWPvZGiRtN8DmCW`; build failures via `list_deployment_events`. Never decrypt env values.
 - The VM shell on Zach's Mac can't `git push` (blocked); it can fetch/commit locally.
 - Gitignored local-only files: `*_PLAN.md`, `DEPLOYMENT_CHECKLIST.md`, `testing/`, `.cursor/`, `neon-details.env`, `backend/.env`.
+
+## Features newer than AGENTS.md
+
+- **Private groups / private runs**: `PrivateGroup`, `PrivateGroupMember` models; `backend/routes/private_groups.py`
+  (`/api/private-groups`); pages `frontend/app/private-runs/`, `frontend/app/admin/private-groups/`. Who can see
+  which runs is decided in `backend/utils/run_access.py`.
+- **Drop requests** (late drops): `DropRequest` model, `backend/utils/drop_requests.py`, `frontend/lib/dropLock.ts`.
+- **Password reset**: `frontend/app/forgot-password/`, `frontend/app/reset-password/`.
+- **Locations page**: `frontend/app/locations/`. **Light/dark theme**: `frontend/lib/theme.ts`.
+- Bulk emails (run created, announcement) are published to QStash in a batch. A per-email serial loop timed out
+  the 30s function and caused "String did not match expected pattern" in Safari (fixed in PR #2).
 
 ## Conventions
 
