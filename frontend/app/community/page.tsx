@@ -25,7 +25,7 @@ const StatBlock = ({
       {count === 1 ? 'run' : 'runs'}
     </p>
     <p className="mt-1 text-xs text-zinc-400">
-      {rate !== undefined && rate !== null ? `${rate}%` : '0%'} rate
+      {rate !== undefined && rate !== null ? `${rate}%` : '0%'}
     </p>
   </div>
 );
