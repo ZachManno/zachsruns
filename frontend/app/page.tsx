@@ -8,6 +8,8 @@ import { Run } from '@/types';
 import RunCard from '@/components/RunCard';
 import AnnouncementBanner from '@/components/AnnouncementBanner';
 import { useAuth } from '@/context/AuthContext';
+import { useSkin } from '@/context/SkinContext';
+import SeasonalEmptyArt from '@/components/SeasonalEmptyArt';
 
 const PAST_RUNS_LIMIT = 3;
 
@@ -32,6 +34,7 @@ function HomeContent() {
   const [showAllPastRuns, setShowAllPastRuns] = useState(false);
 
   const canViewRuns = user && (user.is_verified || user.is_admin);
+  const christmas = useSkin() === 'christmas';
 
   // `silent` keeps the run grid mounted when refreshing after an RSVP change
   const fetchRuns = useCallback(async (silent = false) => {
@@ -66,6 +69,30 @@ function HomeContent() {
     fetchRuns();
   }, [authLoading, canViewRuns, fetchRuns]);
 
+  // Site title (+ sign up / log in for guests). Sits on the hero photo normally,
+  // below the banner under the Christmas skin so the art isn't crowded.
+  const heroText = (
+    <>
+      {/* Stays dark in both themes since it sits on the photo. No backdrop-blur here:
+          iOS Safari re-samples the backdrop against the solid body background once the
+          page grows taller, turning this panel opaque black. */}
+      <h1 className="inline-block rounded-2xl border border-white/10 bg-basketball-black/70 px-5 py-3 font-display text-[1.75rem] font-extrabold leading-[1.1] tracking-tight text-white sm:px-8 sm:py-4 sm:text-4xl md:text-5xl">
+        Zach&apos;s <span className="text-gradient-ember">Organized Runs</span>
+      </h1>
+
+      {!user && !authLoading && (
+        <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
+          <Link href="/signup" className="btn btn-primary btn-lg">
+            Sign Up
+          </Link>
+          <Link href="/login" className="btn btn-secondary btn-lg">
+            Log In
+          </Link>
+        </div>
+      )}
+    </>
+  );
+
   return (
     <div>
       {user && (
@@ -79,14 +106,21 @@ function HomeContent() {
         <div className="relative overflow-hidden">
           <div
             className="absolute inset-0 bg-cover bg-center md:hidden"
-            style={{ backgroundImage: "url('/images/bball-backdrop-2-mobile.jpg')" }}
+            style={{
+              backgroundImage: christmas
+                ? "url('/images/christmas/xmas-bg-mobile.webp')"
+                : "url('/images/bball-backdrop-2-mobile.jpg')",
+              backgroundPosition: christmas ? 'center 22%' : undefined,
+            }}
             aria-hidden
           />
           <div
             className="absolute inset-0 hidden bg-cover md:block"
             style={{
-              backgroundImage: "url('/images/bball-backdrop-2.jpg')",
-              backgroundPosition: 'center 40%',
+              backgroundImage: christmas
+                ? "url('/images/christmas/xmas-bg.webp')"
+                : "url('/images/bball-backdrop-2.jpg')",
+              backgroundPosition: christmas ? 'center 24%' : 'center 40%',
             }}
             aria-hidden
           />
@@ -99,28 +133,29 @@ function HomeContent() {
             aria-hidden
           />
 
+          {christmas && (
+            // Santa dunking on the right of the banner
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src="/images/christmas/santa-dunk.webp"
+              alt=""
+              aria-hidden
+              width={900}
+              height={985}
+              className="pointer-events-none absolute bottom-0 right-2 h-[170px] w-auto drop-shadow-[0_10px_24px_rgba(0,0,0,0.55)] sm:h-[190px] md:right-[4%] md:top-1/2 md:h-[300px] md:-translate-y-1/2 lg:right-[8%]"
+            />
+          )}
           <div className="container relative mx-auto flex min-h-[188px] items-center justify-center px-4 py-12 md:min-h-[340px] md:py-16">
-            <div className="animate-rise-in mx-auto max-w-3xl text-center">
-              {/* Stays dark in both themes since it sits on the photo. No backdrop-blur here:
-                  iOS Safari re-samples the backdrop against the solid body background once the
-                  page grows taller, turning this panel opaque black. */}
-              <h1 className="inline-block rounded-2xl border border-white/10 bg-basketball-black/70 px-5 py-3 font-display text-[1.75rem] font-extrabold leading-[1.1] tracking-tight text-white sm:px-8 sm:py-4 sm:text-4xl md:text-5xl">
-                Zach&apos;s <span className="text-gradient-ember">Organized Runs</span>
-              </h1>
-
-              {!user && !authLoading && (
-                <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
-                  <Link href="/signup" className="btn btn-primary btn-lg">
-                    Sign Up
-                  </Link>
-                  <Link href="/login" className="btn btn-secondary btn-lg">
-                    Log In
-                  </Link>
-                </div>
-              )}
-            </div>
+            {/* Christmas: the photo and Santa get the banner to themselves; the title sits below it */}
+            {!christmas && <div className="animate-rise-in mx-auto max-w-3xl text-center">{heroText}</div>}
           </div>
         </div>
+
+        {christmas && (
+          <div className="container mx-auto px-4 pb-2 pt-6 md:pt-8">
+            <div className="animate-rise-in mx-auto max-w-3xl text-center">{heroText}</div>
+          </div>
+        )}
       </section>
 
       <div className="page pt-0">
@@ -206,6 +241,7 @@ function HomeContent() {
 
               {upcomingRuns.length === 0 && pastRuns.length === 0 && (
                 <div className="card card-pad py-16 text-center">
+                  <SeasonalEmptyArt className="h-32" />
                   <p className="text-zinc-500">No runs scheduled yet.</p>
                 </div>
               )}

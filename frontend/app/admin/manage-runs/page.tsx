@@ -9,6 +9,7 @@ import Link from 'next/link';
 import BadgeIcon from '@/components/BadgeIcon';
 import BackLink from '@/components/BackLink';
 import ModalPortal from '@/components/ModalPortal';
+import SeasonalEmptyArt from '@/components/SeasonalEmptyArt';
 
 function formatRunDate(dateString: string) {
   const [year, month, day] = dateString.split('T')[0].split('-').map(Number);
@@ -206,7 +207,10 @@ export default function ManageRunsPage() {
                   ))}
                 </div>
               ) : (
-                <p className="text-sm text-zinc-500">No upcoming runs</p>
+                <div className="text-center">
+                  <SeasonalEmptyArt />
+                  <p className="text-sm text-zinc-500">No upcoming runs</p>
+                </div>
               )}
             </div>
 
@@ -228,7 +232,10 @@ export default function ManageRunsPage() {
                   ))}
                 </div>
               ) : (
-                <p className="text-sm text-zinc-500">No completed runs</p>
+                <div className="text-center">
+                  <SeasonalEmptyArt />
+                  <p className="text-sm text-zinc-500">No completed runs</p>
+                </div>
               )}
             </div>
           </div>

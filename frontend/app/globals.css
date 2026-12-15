@@ -30,8 +30,20 @@
 
     --ink: 255 255 255;
 
-    /* Accent text shades. Fills and borders use the static 500 steps instead. */
+    /* Accent ramp (basketball orange). 400 is the accent text shade and darkens in light mode;
+       a seasonal skin (html[data-skin]) re-points the whole ramp. */
+    --ember-50: 255 244 238;
+    --ember-100: 255 228 213;
+    --ember-200: 255 201 172;
+    --ember-300: 255 170 130;
     --ember-400: 255 140 87;
+    --ember-500: 255 107 53;
+    --ember-600: 240 83 26;
+    --ember-700: 197 63 16;
+    --ember-800: 143 45 11;
+    --ember-900: 92 29 7;
+    --ember-grad-from: 255 140 87;
+
     --emerald-200: 167 243 208;
     --emerald-300: 110 231 183;
     --emerald-400: 52 211 153;
@@ -95,6 +107,38 @@
     --scrollbar-thumb: #c7c7cd;
     --ambient-texture-opacity: 0.06;
     --picker-indicator-filter: none;
+  }
+
+  /* Christmas skin (THEME=CHRISTMAS on Vercel). Always dark: the layout never adds
+     html.light under this skin. Accents turn Christmas red, surfaces a warm red-black. */
+  html[data-skin='christmas'] {
+    color-scheme: dark;
+
+    --court-500: 84 62 66;
+    --court-600: 62 43 47;
+    --court-700: 49 33 37;
+    --court-750: 39 26 29;
+    --court-800: 31 20 23;
+    --court-850: 25 15 18;
+    --court-900: 19 11 13;
+    --court-950: 12 7 9;
+
+    --ember-50: 255 241 242;
+    --ember-100: 255 223 226;
+    --ember-200: 254 190 196;
+    --ember-300: 252 150 160;
+    --ember-400: 248 113 125;
+    --ember-500: 214 40 57;
+    --ember-600: 183 28 46;
+    --ember-700: 150 20 36;
+    --ember-800: 110 14 27;
+    --ember-900: 70 9 18;
+    --ember-grad-from: 236 72 88;
+
+    --xmas-green: 31 138 76;
+    --xmas-gold: 244 196 48;
+
+    --ambient-texture-opacity: 1;
   }
 
   html {
@@ -445,5 +489,94 @@
   .no-scrollbar {
     -ms-overflow-style: none;
     scrollbar-width: none;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Christmas skin touches (html[data-skin='christmas'])                */
+/* ------------------------------------------------------------------ */
+
+html[data-skin='christmas'] .accent-rule {
+  background-image: linear-gradient(
+    to right,
+    rgb(var(--ember-500) / 0.75),
+    rgb(var(--xmas-green) / 0.65) 45%,
+    transparent
+  );
+}
+
+html[data-skin='christmas'] .glow-edge::before {
+  background-image: linear-gradient(to right, transparent, rgb(var(--xmas-gold) / 0.7), transparent);
+}
+
+html[data-skin='christmas'] .text-gradient-ember {
+  background-image: linear-gradient(
+    to bottom right,
+    rgb(var(--ember-300)),
+    rgb(var(--ember-500)) 45%,
+    rgb(var(--xmas-gold))
+  );
+}
+
+/* Falling snow: one fixed layer of soft dots, behind page content */
+.snowflake {
+  position: absolute;
+  top: -12px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.6);
+  animation-name: snowfall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+@keyframes snowfall {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(var(--snow-drift), 52vh, 0);
+  }
+  100% {
+    transform: translate3d(0, 105vh, 0);
+  }
+}
+
+@media (max-width: 639px) {
+  .snowflake-desktop-only {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snowfall {
+    display: none;
+  }
+}
+
+/* Navbar string lights: gentle twinkle, still for reduced motion */
+.xmas-bulb {
+  box-shadow: 0 0 6px 1px var(--bulb-glow), 0 0 14px 2px var(--bulb-glow);
+  animation-name: bulb-twinkle;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+}
+
+@keyframes bulb-twinkle {
+  0% {
+    opacity: 1;
+    filter: brightness(1.15);
+  }
+  100% {
+    opacity: 0.45;
+    filter: brightness(0.8);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xmas-bulb {
+    animation: none;
   }
 }

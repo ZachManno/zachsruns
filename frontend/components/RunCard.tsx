@@ -8,6 +8,8 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import BadgeIcon from './BadgeIcon';
 import ModalPortal from './ModalPortal';
+import { useSkin } from '@/context/SkinContext';
+import { TreeIcon, StarIcon, SnowflakeIcon, HollyIcon } from './ChristmasIcons';
 
 interface RunCardProps {
   run: Run;
@@ -16,6 +18,7 @@ interface RunCardProps {
 
 export default function RunCard({ run, onUpdate }: RunCardProps) {
   const { user } = useAuth();
+  const christmas = useSkin() === 'christmas';
   const [updating, setUpdating] = useState(false);
   const [currentStatus, setCurrentStatus] = useState(run.user_status);
   const [pendingDropStatus, setPendingDropStatus] = useState<'interested' | 'out' | null>(
@@ -193,6 +196,18 @@ export default function RunCard({ run, onUpdate }: RunCardProps) {
       return `${base} border-amber-500/50 bg-amber-500/15 text-amber-300`;
     }
 
+    // Christmas skin: festive gradients with a gold edge on the selected choice
+    const christmasActive = {
+      green:
+        'border-[#F4C430]/70 bg-gradient-to-b from-[#2ECC71] to-[#1F8A4C] text-white shadow-[0_6px_18px_-8px_rgba(46,204,113,0.9)]',
+      amber:
+        'border-[#FFF1B8]/80 bg-gradient-to-b from-[#FFD43B] to-[#E0A800] text-basketball-black shadow-[0_6px_18px_-8px_rgba(244,196,48,0.9)]',
+      red: 'border-[#F4C430]/60 bg-gradient-to-b from-ember-500 to-ember-700 text-white shadow-[0_6px_18px_-8px_rgba(214,40,57,0.9)]',
+    };
+    if (christmas && active) {
+      return `${base} ${christmasActive[tone]} ${updating ? 'opacity-50 cursor-not-allowed' : ''}`;
+    }
+
     const tones = {
       green: active
         ? 'border-emerald-400/60 bg-emerald-500/90 text-white shadow-[0_6px_18px_-8px_rgba(16,185,129,0.9)]'
@@ -287,12 +302,18 @@ export default function RunCard({ run, onUpdate }: RunCardProps) {
       </div>
 
       {/* Roster */}
-      <div className="mt-auto border-t border-court-800 pt-4">
+      <div
+        className={`relative mt-auto border-t pt-4 ${
+          christmas ? 'border-dashed border-ember-500/40' : 'border-court-800'
+        }`}
+      >
+        {christmas && <HollyIcon className="absolute -top-2.5 left-1/2 h-5 w-8 -translate-x-1/2" />}
         {isCompleted ? (
           // For completed runs, only show attended
           <div className="flex flex-col gap-3 text-sm md:flex-row md:gap-4">
             <div className="flex-1">
-              <span className="text-xs font-semibold uppercase tracking-wider text-emerald-400">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-400">
+                {christmas && <TreeIcon />}
                 Attended · {run.participant_counts?.attended || 0}
               </span>
               {run.participants?.attended && run.participants.attended.length > 0 && (
@@ -313,7 +334,8 @@ export default function RunCard({ run, onUpdate }: RunCardProps) {
           // For non-completed runs, show all statuses
           <div className="flex flex-col gap-3 text-sm md:flex-row md:gap-4">
             <div className="flex-1">
-              <span className="text-xs font-semibold uppercase tracking-wider text-emerald-400">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-400">
+                {christmas && <TreeIcon />}
                 Confirmed · {run.participant_counts?.confirmed || 0}
               </span>
               {run.participants?.confirmed && run.participants.confirmed.length > 0 && (
@@ -323,7 +345,8 @@ export default function RunCard({ run, onUpdate }: RunCardProps) {
               )}
             </div>
             <div className="flex-1">
-              <span className="text-xs font-semibold uppercase tracking-wider text-amber-400">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-amber-400">
+                {christmas && <StarIcon />}
                 Interested · {run.participant_counts?.interested || 0}
               </span>
               {run.participants?.interested && run.participants.interested.length > 0 && (
@@ -333,7 +356,8 @@ export default function RunCard({ run, onUpdate }: RunCardProps) {
               )}
             </div>
             <div className="flex-1">
-              <span className="text-xs font-semibold uppercase tracking-wider text-red-400">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-red-400">
+                {christmas && <SnowflakeIcon />}
                 Out · {run.participant_counts?.out || 0}
               </span>
               {run.participants?.out && run.participants.out.length > 0 && (

@@ -12,6 +12,8 @@ import RunCard from '@/components/RunCard';
 import BadgeIcon from '@/components/BadgeIcon';
 import RunStats from '@/components/RunStats';
 import RunCalendar from '@/components/RunCalendar';
+import SeasonalEmptyArt from '@/components/SeasonalEmptyArt';
+import { useSkin } from '@/context/SkinContext';
 
 const THEME_OPTIONS: { value: Theme; label: string; hint: string }[] = [
   { value: 'dark', label: 'Dark', hint: 'Default court-side look' },
@@ -21,6 +23,7 @@ const THEME_OPTIONS: { value: Theme; label: string; hint: string }[] = [
 export default function ProfilePage() {
   const { user, loading: authLoading } = useAuth();
   const { theme, setTheme } = useTheme();
+  const christmas = useSkin() === 'christmas';
   const router = useRouter();
   const [runs, setRuns] = useState<{ upcoming: Run[]; history: Run[] }>({
     upcoming: [],
@@ -119,7 +122,8 @@ export default function ProfilePage() {
           <RunCalendar userId={user.id} />
         </div>
 
-        {/* Appearance */}
+        {/* Appearance (hidden while the dark-only Christmas skin is on) */}
+        {!christmas && (
         <div className="card card-pad mb-6 md:mb-8">
           <h2 className="heading-3">Appearance</h2>
           <p className="field-hint mb-3">Saved on this device.</p>
@@ -154,6 +158,7 @@ export default function ProfilePage() {
             ))}
           </div>
         </div>
+        )}
 
         <div className="mb-8 md:mb-10">
           <div className="mb-4 flex items-center gap-4">
@@ -169,6 +174,7 @@ export default function ProfilePage() {
             </div>
           ) : (
             <div className="panel-sunken px-4 py-8 text-center text-sm text-zinc-500">
+              <SeasonalEmptyArt />
               No upcoming runs.
             </div>
           )}
@@ -188,6 +194,7 @@ export default function ProfilePage() {
             </div>
           ) : (
             <div className="panel-sunken px-4 py-8 text-center text-sm text-zinc-500">
+              <SeasonalEmptyArt />
               No completed runs.
             </div>
           )}

@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { Theme, THEME_STORAGE_KEY } from '@/lib/theme';
+import { isChristmasDocument } from '@/lib/skin';
 
 interface ThemeContextType {
   theme: Theme;
@@ -11,7 +12,8 @@ interface ThemeContextType {
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 function applyTheme(theme: Theme) {
-  document.documentElement.classList.toggle('light', theme === 'light');
+  // The Christmas skin is dark-only; the saved choice is kept for when it's turned off
+  document.documentElement.classList.toggle('light', theme === 'light' && !isChristmasDocument());
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {

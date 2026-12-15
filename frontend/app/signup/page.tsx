@@ -1,5 +1,6 @@
 'use client';
 
+import { useSkin } from '@/context/SkinContext';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
@@ -10,6 +11,7 @@ const EMAIL_WITH_DOMAIN_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const USERNAME_PATTERN = /^[A-Za-z0-9]+$/;
 
 export default function SignupPage() {
+  const christmas = useSkin() === 'christmas';
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [firstName, setFirstName] = useState('');
@@ -51,6 +53,17 @@ export default function SignupPage() {
   return (
     <div className="container mx-auto px-4 py-12 md:py-20">
       <div className="mx-auto max-w-md animate-rise-in">
+        {christmas && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src="/images/christmas/crowned-ball.webp"
+            alt=""
+            aria-hidden
+            width={600}
+            height={600}
+            className="relative z-10 mx-auto -mb-3 h-32 w-32 drop-shadow-[0_10px_24px_rgba(0,0,0,0.6)] md:h-40 md:w-40"
+          />
+        )}
         <div className="card glow-edge p-6 md:p-8">
           <div className="mb-7 text-center">
             <p className="eyebrow">Join the run</p>

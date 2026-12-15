@@ -52,17 +52,19 @@ module.exports = {
         // Headings and emphasised text. White on dark, near-black on light.
         ink: 'rgb(var(--ink) / <alpha-value>)',
         // Primary basketball orange ramp. 400 is the accent text shade and darkens on light.
+        // Values live in globals.css as `--ember-*` channel triplets so a seasonal skin
+        // (html[data-skin]) can swap the accent; the defaults are the original orange hexes.
         ember: {
-          50: '#FFF4EE',
-          100: '#FFE4D5',
-          200: '#FFC9AC',
-          300: '#FFAA82',
+          50: 'rgb(var(--ember-50) / <alpha-value>)',
+          100: 'rgb(var(--ember-100) / <alpha-value>)',
+          200: 'rgb(var(--ember-200) / <alpha-value>)',
+          300: 'rgb(var(--ember-300) / <alpha-value>)',
           400: 'rgb(var(--ember-400) / <alpha-value>)',
-          500: '#FF6B35',
-          600: '#F0531A',
-          700: '#C53F10',
-          800: '#8F2D0B',
-          900: '#5C1D07',
+          500: 'rgb(var(--ember-500) / <alpha-value>)',
+          600: 'rgb(var(--ember-600) / <alpha-value>)',
+          700: 'rgb(var(--ember-700) / <alpha-value>)',
+          800: 'rgb(var(--ember-800) / <alpha-value>)',
+          900: 'rgb(var(--ember-900) / <alpha-value>)',
         },
         emerald: statusTextShades('emerald'),
         amber: statusTextShades('amber'),
@@ -76,15 +78,17 @@ module.exports = {
         display: ['var(--font-outfit)', 'var(--font-inter)', 'ui-sans-serif', 'sans-serif'],
       },
       backgroundImage: {
-        'ember-gradient': 'linear-gradient(135deg, #FF8C57 0%, #FF6B35 48%, #F0531A 100%)',
-        'ember-sheen': 'linear-gradient(135deg, rgba(255,140,87,0.18) 0%, rgba(255,107,53,0.06) 55%, rgba(255,107,53,0) 100%)',
+        'ember-gradient':
+          'linear-gradient(135deg, rgb(var(--ember-grad-from)) 0%, rgb(var(--ember-500)) 48%, rgb(var(--ember-600)) 100%)',
+        'ember-sheen':
+          'linear-gradient(135deg, rgb(var(--ember-grad-from) / 0.18) 0%, rgb(var(--ember-500) / 0.06) 55%, rgb(var(--ember-500) / 0) 100%)',
         'court-fade': 'linear-gradient(180deg, rgb(var(--court-900)) 0%, rgb(var(--court-950)) 100%)',
       },
       boxShadow: {
         card: 'var(--shadow-card)',
         'card-hover': 'var(--shadow-card-hover)',
-        glow: '0 10px 32px -10px rgba(255,107,53,0.5)',
-        'glow-sm': '0 6px 18px -8px rgba(255,107,53,0.55)',
+        glow: '0 10px 32px -10px rgb(var(--ember-500) / 0.5)',
+        'glow-sm': '0 6px 18px -8px rgb(var(--ember-500) / 0.55)',
         'inner-top': 'inset 0 1px 0 rgba(255,255,255,0.06)',
       },
       keyframes: {

@@ -53,3 +53,6 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
+
+# Purchased Christmas art originals (web copies live in frontend/public/images/christmas)
+xmas/

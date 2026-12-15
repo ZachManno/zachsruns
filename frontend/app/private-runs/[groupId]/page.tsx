@@ -7,6 +7,7 @@ import { privateGroupsApi } from '@/lib/api';
 import { Run, PrivateGroup } from '@/types';
 import RunCard from '@/components/RunCard';
 import Link from 'next/link';
+import SeasonalEmptyArt from '@/components/SeasonalEmptyArt';
 
 const PAST_RUNS_LIMIT = 3;
 
@@ -146,6 +147,7 @@ export default function PrivateGroupRunsPage() {
 
       {upcomingRuns.length === 0 && pastRuns.length === 0 && (
         <div className="card card-pad py-16 text-center">
+          <SeasonalEmptyArt className="h-32" />
           <p className="text-zinc-500">No runs in this group currently.</p>
         </div>
       )}

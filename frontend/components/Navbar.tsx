@@ -5,6 +5,24 @@ import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { useRouter, usePathname } from 'next/navigation';
 import BallMark from '@/components/BallMark';
+import { useSkin } from '@/context/SkinContext';
+import ChristmasLights from '@/components/ChristmasLights';
+import SantaHat from '@/components/SantaHat';
+
+// Ornament colors for the Christmas mobile menu bullets. Fixed per link (not by position)
+// so neighbors always differ whichever links a user sees, in a mixed-up order.
+const RED = '#FF3B3B';
+const GREEN = '#2ECC71';
+const GOLD = '#FFD43B';
+const BLUE = '#4DABF7';
+const ORNAMENT_BY_HREF: Record<string, string> = {
+  '/private-runs': GREEN,
+  '/community': RED,
+  '/locations': BLUE,
+  '/admin/dashboard': RED,
+  '/profile': GOLD,
+};
+const ORNAMENTS = [RED, BLUE, GREEN, GOLD];
 
 export default function Navbar() {
   const { user, loading, logout } = useAuth();
@@ -12,6 +30,7 @@ export default function Navbar() {
   const pathname = usePathname();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const christmas = useSkin() === 'christmas';
 
   const handleLogout = () => {
     logout();
@@ -66,7 +85,12 @@ export default function Navbar() {
             aria-label="Zach's Runs — back to home"
             className="group flex items-center gap-2.5"
           >
-            <BallMark className="h-9 w-9 shrink-0 transition-transform duration-300 ease-out group-hover:scale-110 group-hover:drop-shadow-[0_0_10px_rgba(255,107,53,0.55)]" />
+            <span className="relative shrink-0">
+              <BallMark className="h-9 w-9 shrink-0 transition-transform duration-300 ease-out group-hover:scale-110 group-hover:drop-shadow-[0_0_10px_rgba(255,107,53,0.55)]" />
+              {christmas && (
+                <SantaHat className="pointer-events-none absolute -left-1.5 -top-3 w-8 -rotate-[18deg] drop-shadow-[0_2px_3px_rgba(0,0,0,0.5)]" />
+              )}
+            </span>
             <span className="font-display text-base font-extrabold leading-none tracking-tight text-ink transition-colors duration-300 group-hover:text-ember-400 md:text-lg">
               Zach&apos;s Runs
             </span>
@@ -151,17 +175,27 @@ export default function Navbar() {
             <div className="space-y-1 p-3">
               {user ? (
                 <>
-                  {navLinks.map((link) => (
+                  {navLinks.map((link, i) => (
                     <Link
                       key={link.href}
                       href={link.href}
                       onClick={handleLinkClick}
-                      className={`block rounded-lg px-4 py-2.5 text-sm font-medium transition-colors ${
+                      className={`flex items-center gap-3 rounded-lg px-4 py-2.5 text-sm font-medium transition-colors ${
                         isActive(link.href)
                           ? 'bg-ember-500/10 text-ember-400'
                           : 'text-zinc-300 hover:bg-court-800 hover:text-ink'
                       }`}
                     >
+                      {christmas && (
+                        <span
+                          aria-hidden
+                          className="h-2.5 w-2.5 shrink-0 rounded-full"
+                          style={{
+                            backgroundColor: ORNAMENT_BY_HREF[link.href] ?? ORNAMENTS[i % ORNAMENTS.length],
+                            boxShadow: `0 0 6px ${ORNAMENT_BY_HREF[link.href] ?? ORNAMENTS[i % ORNAMENTS.length]}`,
+                          }}
+                        />
+                      )}
                       {link.label}
                     </Link>
                   ))}
@@ -194,6 +228,8 @@ export default function Navbar() {
           )}
         </div>
       )}
+
+      {christmas && <ChristmasLights />}
     </nav>
   );
 }
