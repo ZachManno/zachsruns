@@ -24,9 +24,30 @@ const outfit = Outfit({
   display: 'swap',
 });
 
+const SITE_TITLE = "Zach's Organized Runs";
+const SITE_DESCRIPTION = 'Basketball run organizer';
+// Link-preview image (iMessage, etc.): the court backdrop normally, the crowned ball under the
+// Christmas skin. Next fills in the site origin from Vercel's production URL.
+const PREVIEW_IMAGE =
+  getSkin() === 'christmas'
+    ? {
+        url: '/images/christmas/og-christmas.jpg',
+        width: 1200,
+        height: 1200,
+        alt: 'Basketball with a crown and Santa hat',
+      }
+    : {
+        url: '/images/og-preview.jpg',
+        width: 1200,
+        height: 1200,
+        alt: 'Outdoor basketball court at sunset',
+      };
+
 export const metadata: Metadata = {
-  title: "Zach's Organized Runs",
-  description: 'Basketball run organizer',
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
+  openGraph: { title: SITE_TITLE, description: SITE_DESCRIPTION, images: [PREVIEW_IMAGE] },
+  twitter: { card: 'summary_large_image', images: [PREVIEW_IMAGE.url] },
 };
 
 export default function RootLayout({
