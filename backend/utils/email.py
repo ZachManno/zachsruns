@@ -24,6 +24,12 @@ EMAIL_FROM_NAME = os.getenv('EMAIL_FROM_NAME', "Zach's Organized Runs")
 # In local dev, this should be localhost:3000; in production, the real site
 FRONTEND_URL = os.getenv('FRONTEND_URL', 'https://zachsruns.vercel.app')
 
+# Where email links reach the API. On Vercel the API is served from the site's
+# own /api; locally the Flask server is on :5001.
+API_PUBLIC_URL = os.getenv('API_PUBLIC_URL') or (
+    'http://localhost:5001' if FRONTEND_URL.startswith('http://localhost') else FRONTEND_URL
+)
+
 # Set up logging
 logger = logging.getLogger(__name__)
 
@@ -514,6 +520,10 @@ def send_run_created_email(run, recipients):
         logger.info("No verified recipients for run created email")
         return 0
     
+    from utils.calendar_links import google_calendar_url
+    gcal_url = google_calendar_url(run, FRONTEND_URL)
+    ics_url = f"{API_PUBLIC_URL}/api/runs/{run.id}/calendar.ics"
+
     for index, user in enumerate(verified_recipients):
         html_content = render_email_template(
             'run_created.html',
@@ -521,9 +531,11 @@ def send_run_created_email(run, recipients):
             user=user,
             location_name=location_name,
             location_address=location_address,
-            frontend_url=FRONTEND_URL
+            frontend_url=FRONTEND_URL,
+            gcal_url=gcal_url,
+            ics_url=ics_url,
         )
-        text_content = f"New Run Created: {run.title}\n\nDate: {run.date.strftime('%B %d, %Y')}\nTime: {run.start_time.strftime('%I:%M %p')} - {run.end_time.strftime('%I:%M %p')}\nLocation: {location_name}\n\nVisit {FRONTEND_URL} to RSVP."
+        text_content = f"New Run Created: {run.title}\n\nDate: {run.date.strftime('%B %d, %Y')}\nTime: {run.start_time.strftime('%I:%M %p')} - {run.end_time.strftime('%I:%M %p')}\nLocation: {location_name}\n\nVisit {FRONTEND_URL} to RSVP.\n\nAdd to Google Calendar: {gcal_url}\nAdd to Apple Calendar: {ics_url}"
         
         if send_email(
             to=user.email,

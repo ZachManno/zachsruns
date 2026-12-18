@@ -90,6 +90,31 @@ def get_run(run_id):
         'run': serialize_run_for_viewer(run, current_user)
     }), 200
 
+@runs_bp.route('/<run_id>/calendar.ics', methods=['GET'])
+def get_run_calendar(run_id):
+    """Calendar file for a run, linked from the new-run email (Apple Calendar).
+
+    No login: it's opened straight from an email. The run id is an unguessable
+    UUID and the file holds only title, time, place and description.
+    """
+    from flask import Response
+    from utils.calendar_links import run_ics
+    from utils.email import FRONTEND_URL
+
+    run = Run.query.get(run_id)
+    if not run:
+        return jsonify({'error': 'Run not found'}), 404
+
+    return Response(
+        run_ics(run, FRONTEND_URL),
+        mimetype='text/calendar',
+        headers={
+            'Content-Disposition': 'inline; filename="zachs-run.ics"',
+            'Cache-Control': 'no-cache',
+        },
+    )
+
+
 @runs_bp.route('', methods=['POST'])
 @require_admin
 def create_run():

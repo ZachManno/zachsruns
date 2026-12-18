@@ -26,6 +26,26 @@
     {% endif %}
 </div>
 
+{% if gcal_url and ics_url %}
+<p style="margin: 20px 0 8px; font-size: 14px; color: #666666;">Add it to your calendar:</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0">
+    <tr>
+        <td style="padding: 0 8px 8px 0;">
+            <a href="{{ gcal_url }}" target="_blank" style="display: inline-block; padding: 8px 14px 8px 10px; border: 1px solid #dadce0; border-radius: 6px; background-color: #ffffff; color: #333333; text-decoration: none; font-size: 14px; font-weight: 500; white-space: nowrap;">
+                <img src="{{ frontend_url }}/images/email/google-calendar.png" width="24" height="24" alt="" style="vertical-align: middle; border: 0; margin-right: 6px;">
+                <span style="vertical-align: middle;">Google Calendar</span>
+            </a>
+        </td>
+        <td style="padding: 0 0 8px 0;">
+            <a href="{{ ics_url }}" style="display: inline-block; padding: 8px 14px 8px 10px; border: 1px solid #dadce0; border-radius: 6px; background-color: #ffffff; color: #333333; text-decoration: none; font-size: 14px; font-weight: 500; white-space: nowrap;">
+                <img src="{{ frontend_url }}/images/email/apple-calendar.png" width="24" height="24" alt="" style="vertical-align: middle; border: 0; margin-right: 6px;">
+                <span style="vertical-align: middle;">Apple Calendar</span>
+            </a>
+        </td>
+    </tr>
+</table>
+{% endif %}
+
 <p>
     <a href="{{ frontend_url }}/" class="button">View Runs →</a>
 </p>
