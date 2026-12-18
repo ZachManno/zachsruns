@@ -865,3 +865,116 @@ def send_spot_opened_email(run, recipients, requester):
 
     return success_count
 
+
+
+@_batched_send
+def send_waitlist_promoted_email(run, user, late=False):
+    """Email a player that they moved from the waitlist to Confirmed."""
+    recipients = _filter_recipients_for_local([user])
+    recipients = _filter_active_recipients(recipients)
+
+    if not recipients:
+        logger.info("No recipient for waitlist promoted email after filtering")
+        return 0
+
+    location_name, _ = _get_location_info(run)
+    html_content = render_email_template(
+        'waitlist_promoted.html',
+        user=user,
+        run=run,
+        late=late,
+        location_name=location_name,
+        frontend_url=FRONTEND_URL
+    )
+    late_line = "\n\nThis spot opened within 2 hours of tip-off, so you're on late notice." if late else ""
+    text_content = (
+        f"You're in! A spot opened and you've been moved from the waitlist to Confirmed for "
+        f"{run.title} on {run.date.strftime('%B %d, %Y')}.{late_line}\n\n"
+        f"Visit {FRONTEND_URL} to view runs."
+    )
+    return 1 if send_email(
+        to=user.email,
+        subject=f"You're in: {run.title}",
+        html_content=html_content,
+        text_content=text_content
+    ) else 0
+
+
+@_batched_send
+def send_waitlist_promoted_admin_email(run, player, late, admin_users):
+    """Email admins that a waitlisted player was auto-promoted."""
+    admin_users = _filter_recipients_for_local(admin_users)
+    admin_users = _filter_active_recipients(admin_users)
+
+    if not admin_users:
+        logger.info("No admin users for waitlist promoted email after filtering")
+        return 0
+
+    player_name = _display_name(player)
+    location_name, _ = _get_location_info(run)
+    late_note = ", within 2 hours of tip-off (late notice)" if late else ""
+    success_count = 0
+
+    for index, admin in enumerate(admin_users):
+        html_content = render_email_template(
+            'waitlist_promoted_admin.html',
+            admin=admin,
+            player_name=player_name,
+            late=late,
+            run=run,
+            location_name=location_name,
+            frontend_url=FRONTEND_URL
+        )
+        text_content = (
+            f"{player_name} was moved from the waitlist to Confirmed{late_note} "
+            f"for {run.title} on {run.date.strftime('%B %d, %Y')}.\n\n"
+            f"Manage it at {FRONTEND_URL}/admin/manage-runs"
+        )
+        if send_email(
+            to=admin.email,
+            subject=f"Waitlist promotion: {player_name} — {run.title}",
+            html_content=html_content,
+            text_content=text_content,
+            delay_seconds=index
+        ):
+            success_count += 1
+
+    return success_count
+
+
+@_batched_send
+def send_run_full_email(run, recipients):
+    """Email Interested players that the run filled, so they can join the waitlist."""
+    recipients = _filter_recipients_for_local(recipients)
+    recipients = _filter_active_recipients(recipients)
+
+    if not recipients:
+        logger.info("No recipients for run full email after filtering")
+        return 0
+
+    location_name, _ = _get_location_info(run)
+    success_count = 0
+
+    for index, user in enumerate(recipients):
+        html_content = render_email_template(
+            'run_full.html',
+            user=user,
+            run=run,
+            location_name=location_name,
+            frontend_url=FRONTEND_URL
+        )
+        text_content = (
+            f"This run has hit capacity. You are in Interested status, view the run to add yourself "
+            f"to the waitlist.\n\n{run.title} on {run.date.strftime('%B %d, %Y')}\n\n"
+            f"Visit {FRONTEND_URL} to view runs."
+        )
+        if send_email(
+            to=user.email,
+            subject=f"Run full: {run.title}",
+            html_content=html_content,
+            text_content=text_content,
+            delay_seconds=index
+        ):
+            success_count += 1
+
+    return success_count

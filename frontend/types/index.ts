@@ -59,9 +59,10 @@ export interface Run {
   private_group_name?: string;
   guest_attendees?: string[];
   participants?: {
-    confirmed?: Array<{username: string; first_name?: string; last_name?: string; badge?: string; attended?: boolean; no_show?: boolean; pending_drop_status?: 'interested' | 'out' | null}>;
+    confirmed?: Array<{username: string; first_name?: string; last_name?: string; badge?: string; attended?: boolean; no_show?: boolean; pending_drop_status?: 'interested' | 'out' | null; late_waitlist_add?: boolean}>;
     interested?: Array<{username: string; first_name?: string; last_name?: string; badge?: string; attended?: boolean; no_show?: boolean}>;
     out?: Array<{username: string; first_name?: string; last_name?: string; badge?: string; attended?: boolean; no_show?: boolean}>;
+    waitlist?: Array<{username: string; first_name?: string; last_name?: string; badge?: string; position: number}>;
     no_show?: Array<{username: string; first_name?: string; last_name?: string; badge?: string; attended?: boolean; no_show?: boolean}>;
     attended?: Array<{username: string; first_name?: string; last_name?: string; badge?: string; attended?: boolean}>;
   };
@@ -69,13 +70,16 @@ export interface Run {
     confirmed?: number;
     interested?: number;
     out?: number;
+    waitlist?: number;
     no_show?: number;
     attended?: number;
   };
-  user_status?: 'confirmed' | 'interested' | 'out';
+  user_status?: RsvpStatus;
   pending_drop_status?: 'interested' | 'out' | null;
   drop_locked?: boolean;
 }
+
+export type RsvpStatus = 'confirmed' | 'interested' | 'out' | 'waitlist';
 
 export interface DropRequest {
   id: string;

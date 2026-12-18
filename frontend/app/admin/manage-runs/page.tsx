@@ -252,13 +252,17 @@ interface RsvpUser {
   last_name?: string;
   badge?: string;
   status?: string;
+  position?: number;
 }
+
+type AdminRsvpStatus = 'confirmed' | 'interested' | 'out' | 'waitlist';
 
 interface RsvpData {
   participants: {
     confirmed: RsvpUser[];
     interested: RsvpUser[];
     out: RsvpUser[];
+    waitlist: RsvpUser[];
   };
   available_users: RsvpUser[];
   capacity: number | null;
@@ -353,9 +357,9 @@ function RunRow({ run, onDelete, onRefresh }: { run: Run; onDelete: (id: string)
 
   const handleStatusChange = async (
     userId: string, 
-    newStatus: 'confirmed' | 'interested' | 'out' | null,
+    newStatus: AdminRsvpStatus | null,
     userName: string,
-    previousStatus: 'confirmed' | 'interested' | 'out' | null
+    previousStatus: AdminRsvpStatus | null
   ) => {
     setUpdatingUserId(userId);
     try {
@@ -382,8 +386,22 @@ function RunRow({ run, onDelete, onRefresh }: { run: Run; onDelete: (id: string)
     }
   };
 
-  const handleAddUser = async (userId: string, status: 'confirmed' | 'interested' | 'out', userName: string) => {
+  const handleAddUser = async (userId: string, status: AdminRsvpStatus, userName: string) => {
     await handleStatusChange(userId, status, userName, null);
+  };
+
+  const handleMoveWaitlist = async (userId: string, direction: 'up' | 'down') => {
+    setUpdatingUserId(userId);
+    try {
+      await adminApi.moveWaitlist(run.id, userId, direction);
+      await fetchRsvps();
+      onRefresh();
+    } catch (error: any) {
+      console.error('Failed to reorder waitlist:', error);
+      alert(error.message || 'Failed to reorder waitlist');
+    } finally {
+      setUpdatingUserId(null);
+    }
   };
 
   const getDisplayName = (user: RsvpUser) => {
@@ -546,6 +564,40 @@ function RunRow({ run, onDelete, onRefresh }: { run: Run; onDelete: (id: string)
                 )}
               </div>
 
+              {/* Waitlist Section */}
+              <div>
+                <h4 className="mb-1 text-xs font-semibold uppercase tracking-wider text-sky-400">
+                  Waitlist ({(rsvpData.participants.waitlist || []).length})
+                </h4>
+                <p className="mb-2 text-xs text-zinc-500">
+                  When a confirmed player drops, #1 is moved to Confirmed automatically and emailed.
+                </p>
+                {(rsvpData.participants.waitlist || []).length > 0 ? (
+                  <div className="space-y-1.5">
+                    {rsvpData.participants.waitlist.map((user, index, list) => (
+                      <UserRsvpRow
+                        key={user.id}
+                        user={user}
+                        currentStatus="waitlist"
+                        onStatusChange={handleStatusChange}
+                        isUpdating={updatingUserId === user.id}
+                        isAtCapacity={isAtCapacity}
+                        position={user.position ?? index + 1}
+                        onMove={
+                          updatingUserId
+                            ? undefined
+                            : (direction) => handleMoveWaitlist(user.id, direction)
+                        }
+                        canMoveUp={index > 0}
+                        canMoveDown={index < list.length - 1}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-zinc-600">No one on the waitlist</p>
+                )}
+              </div>
+
               {/* Out Section */}
               <div>
                 <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-red-400">
@@ -593,6 +645,7 @@ function RunRow({ run, onDelete, onRefresh }: { run: Run; onDelete: (id: string)
                         defaultValue="confirmed"
                       >
                         <option value="confirmed" disabled={isAtCapacity}>Confirmed</option>
+                        <option value="waitlist" disabled={!isAtCapacity}>Waitlist</option>
                         <option value="interested">Interested</option>
                         <option value="out">Out</option>
                       </select>
@@ -601,7 +654,7 @@ function RunRow({ run, onDelete, onRefresh }: { run: Run; onDelete: (id: string)
                           const userSelect = document.getElementById(`add-user-${run.id}`) as HTMLSelectElement;
                           const statusSelect = document.getElementById(`add-status-${run.id}`) as HTMLSelectElement;
                           const userId = userSelect.value;
-                          const status = statusSelect.value as 'confirmed' | 'interested' | 'out';
+                          const status = statusSelect.value as AdminRsvpStatus;
                           if (userId) {
                             const selectedOption = userSelect.options[userSelect.selectedIndex];
                             const userName = selectedOption.text.split(' (@')[0]; // Extract name from "Name (@username)"
@@ -682,12 +735,20 @@ function UserRsvpRow({
   onStatusChange,
   isUpdating,
   isAtCapacity,
+  position,
+  onMove,
+  canMoveUp = false,
+  canMoveDown = false,
 }: {
   user: RsvpUser;
-  currentStatus: 'confirmed' | 'interested' | 'out';
-  onStatusChange: (userId: string, status: 'confirmed' | 'interested' | 'out' | null, userName: string, previousStatus: 'confirmed' | 'interested' | 'out' | null) => void;
+  currentStatus: AdminRsvpStatus;
+  onStatusChange: (userId: string, status: AdminRsvpStatus | null, userName: string, previousStatus: AdminRsvpStatus | null) => void;
   isUpdating: boolean;
   isAtCapacity: boolean;
+  position?: number;
+  onMove?: (direction: 'up' | 'down') => void;
+  canMoveUp?: boolean;
+  canMoveDown?: boolean;
 }) {
   const displayName = user.first_name && user.last_name
     ? `${user.first_name} ${user.last_name}`
@@ -697,16 +758,43 @@ function UserRsvpRow({
     <div className="flex flex-col justify-between gap-2 rounded-xl border border-court-700 bg-court-850/80 p-2 md:flex-row md:items-center">
       {/* User Info */}
       <div className="flex min-w-0 items-center gap-2 pl-1">
+        {position !== undefined && (
+          <span className="w-5 shrink-0 text-right text-xs font-semibold tabular-nums text-sky-400">{position}.</span>
+        )}
         {user.badge && <BadgeIcon badge={user.badge as 'regular' | 'plus_one'} size="small" />}
         <span className="truncate text-sm text-zinc-100">{displayName}</span>
         <span className="hidden text-xs text-zinc-500 md:inline">@{user.username}</span>
       </div>
       {/* Controls */}
       <div className="flex shrink-0 items-center justify-end gap-2">
+        {position !== undefined && (
+          <div className="flex gap-1">
+            <button
+              type="button"
+              onClick={() => onMove?.('up')}
+              disabled={isUpdating || !onMove || !canMoveUp}
+              className="rounded-lg border border-court-700 px-2 py-1 text-xs text-zinc-300 transition-colors hover:border-sky-500/50 hover:text-sky-300 disabled:cursor-not-allowed disabled:opacity-30"
+              title="Move up"
+              aria-label="Move up the waitlist"
+            >
+              ↑
+            </button>
+            <button
+              type="button"
+              onClick={() => onMove?.('down')}
+              disabled={isUpdating || !onMove || !canMoveDown}
+              className="rounded-lg border border-court-700 px-2 py-1 text-xs text-zinc-300 transition-colors hover:border-sky-500/50 hover:text-sky-300 disabled:cursor-not-allowed disabled:opacity-30"
+              title="Move down"
+              aria-label="Move down the waitlist"
+            >
+              ↓
+            </button>
+          </div>
+        )}
         <select
           value={currentStatus}
           onChange={(e) => {
-            const newStatus = e.target.value as 'confirmed' | 'interested' | 'out';
+            const newStatus = e.target.value as AdminRsvpStatus;
             if (newStatus !== currentStatus) {
               onStatusChange(user.id, newStatus, displayName, currentStatus);
             }
@@ -716,6 +804,12 @@ function UserRsvpRow({
         >
           <option value="confirmed" disabled={isAtCapacity && currentStatus !== 'confirmed'}>
             Confirmed
+          </option>
+          <option
+            value="waitlist"
+            disabled={currentStatus === 'confirmed' || (!isAtCapacity && currentStatus !== 'waitlist')}
+          >
+            Waitlist
           </option>
           <option value="interested">Interested</option>
           <option value="out">Out</option>

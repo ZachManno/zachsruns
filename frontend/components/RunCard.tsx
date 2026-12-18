@@ -1,6 +1,6 @@
 'use client';
 
-import { Run } from '@/types';
+import { Run, RsvpStatus } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { runsApi } from '@/lib/api';
 import { isLateDropWindow } from '@/lib/dropLock';
@@ -9,7 +9,7 @@ import Link from 'next/link';
 import BadgeIcon from './BadgeIcon';
 import ModalPortal from './ModalPortal';
 import { useSkin } from '@/context/SkinContext';
-import { TreeIcon, StarIcon, SnowflakeIcon, HollyIcon } from './ChristmasIcons';
+import { TreeIcon, StarIcon, SnowflakeIcon, HollyIcon, OrnamentIcon } from './ChristmasIcons';
 
 interface RunCardProps {
   run: Run;
@@ -25,6 +25,7 @@ export default function RunCard({ run, onUpdate }: RunCardProps) {
     run.pending_drop_status ?? null
   );
   const [dropPromptStatus, setDropPromptStatus] = useState<'interested' | 'out' | null>(null);
+  const [waitlistPromptOpen, setWaitlistPromptOpen] = useState(false);
 
   // Sync local RSVP state when run data changes
   useEffect(() => {
@@ -33,7 +34,7 @@ export default function RunCard({ run, onUpdate }: RunCardProps) {
   }, [run.user_status, run.pending_drop_status]);
 
   const submitRsvp = async (
-    status: 'confirmed' | 'interested' | 'out',
+    status: RsvpStatus,
     confirmLateDrop = false
   ) => {
     setUpdating(true);
@@ -41,7 +42,7 @@ export default function RunCard({ run, onUpdate }: RunCardProps) {
       const data = await runsApi.updateRsvp(run.id, status, confirmLateDrop);
       if (data.pending_drop) {
         setCurrentStatus('confirmed');
-        setPendingDropStatus(status === 'confirmed' ? null : status);
+        setPendingDropStatus(status === 'interested' || status === 'out' ? status : null);
       } else {
         setCurrentStatus(status);
         setPendingDropStatus(null);
@@ -65,8 +66,14 @@ export default function RunCard({ run, onUpdate }: RunCardProps) {
     }
   };
 
-  const handleRsvp = (status: 'confirmed' | 'interested' | 'out') => {
+  const handleRsvp = (status: RsvpStatus) => {
     if (!user || updating) return;
+
+    if (status === 'waitlist') {
+      if (currentStatus === 'waitlist' || currentStatus === 'confirmed') return;
+      setWaitlistPromptOpen(true);
+      return;
+    }
 
     if (status === 'confirmed') {
       if (currentStatus === 'confirmed' && !pendingDropStatus) return;
@@ -145,9 +152,17 @@ export default function RunCard({ run, onUpdate }: RunCardProps) {
   // Disable confirm button if at capacity and user is not already confirmed
   const isConfirmDisabled = isAtCapacity && !isUserConfirmed;
 
+  // Waitlist: offered once the run is full, to anyone not already confirmed
+  const isOnWaitlist = currentStatus === 'waitlist';
+  const showWaitlistButton = (isAtCapacity && !isUserConfirmed) || isOnWaitlist;
+  const hasWaitlist = (run.participants?.waitlist?.length || 0) > 0;
+  const myWaitlistPosition = user
+    ? run.participants?.waitlist?.find((p) => p.username === user.username)?.position
+    : undefined;
+
   // Helper function to format participant names with badges
   const formatParticipantNames = (
-    participants: Array<{username: string; first_name?: string; last_name?: string; badge?: string; pending_drop_status?: 'interested' | 'out' | null}>
+    participants: Array<{username: string; first_name?: string; last_name?: string; badge?: string; pending_drop_status?: 'interested' | 'out' | null; late_waitlist_add?: boolean; position?: number}>
   ) => {
     if (!participants || participants.length === 0) return null;
     
@@ -168,11 +183,19 @@ export default function RunCard({ run, onUpdate }: RunCardProps) {
       
       return (
         <div key={index} className="flex flex-wrap items-center gap-1">
+          {p.position !== undefined && (
+            <span className="tabular-nums text-zinc-500">{p.position}.</span>
+          )}
           <span className="text-zinc-300">{displayName}</span>
           {p.badge && <BadgeIcon badge={p.badge as any} size="small" />}
           {p.pending_drop_status && (
             <span className="rounded border border-amber-500/35 bg-amber-500/10 px-1 py-0.5 text-[10px] font-semibold leading-none text-amber-300">
               Drop pending
+            </span>
+          )}
+          {p.late_waitlist_add && (
+            <span className="rounded border border-sky-500/35 bg-sky-500/10 px-1 py-0.5 text-[10px] font-semibold leading-none text-sky-300">
+              Late notice waitlist add
             </span>
           )}
         </div>
@@ -183,11 +206,11 @@ export default function RunCard({ run, onUpdate }: RunCardProps) {
   const rsvpButtonClass = (
     active: boolean,
     pending: boolean,
-    tone: 'green' | 'amber' | 'red',
+    tone: 'green' | 'amber' | 'red' | 'blue',
     disabled = false
   ) => {
     const base =
-      'flex-1 min-w-0 truncate rounded-xl px-2 py-2.5 text-xs font-semibold transition-all duration-150 border sm:text-sm active:scale-[0.97]';
+      'flex-1 min-w-0 truncate rounded-xl px-1 py-2.5 sm:px-2 text-xs font-semibold transition-all duration-150 border sm:text-sm active:scale-[0.97]';
 
     if (disabled) {
       return `${base} border-court-700 bg-court-800/60 text-zinc-600 cursor-not-allowed`;
@@ -203,6 +226,7 @@ export default function RunCard({ run, onUpdate }: RunCardProps) {
       amber:
         'border-[#FFF1B8]/80 bg-gradient-to-b from-[#FFD43B] to-[#E0A800] text-basketball-black shadow-[0_6px_18px_-8px_rgba(244,196,48,0.9)]',
       red: 'border-[#F4C430]/60 bg-gradient-to-b from-ember-500 to-ember-700 text-white shadow-[0_6px_18px_-8px_rgba(214,40,57,0.9)]',
+      blue: 'border-[#F4C430]/60 bg-gradient-to-b from-[#4DABF7] to-[#1C7ED6] text-white shadow-[0_6px_18px_-8px_rgba(77,171,247,0.9)]',
     };
     if (christmas && active) {
       return `${base} ${christmasActive[tone]} ${updating ? 'opacity-50 cursor-not-allowed' : ''}`;
@@ -218,6 +242,9 @@ export default function RunCard({ run, onUpdate }: RunCardProps) {
       red: active
         ? 'border-red-400/60 bg-red-500/90 text-white shadow-[0_6px_18px_-8px_rgba(239,68,68,0.9)]'
         : 'border-court-700 bg-court-800/70 text-red-300/80 hover:border-red-500/50 hover:bg-red-500/10 hover:text-red-300',
+      blue: active
+        ? 'border-sky-400/60 bg-sky-500/90 text-white shadow-[0_6px_18px_-8px_rgba(14,165,233,0.9)]'
+        : 'border-sky-500/40 bg-sky-500/10 text-sky-300 hover:border-sky-400/60 hover:bg-sky-500/20 hover:text-sky-200',
     };
 
     return `${base} ${tones[tone]} ${updating ? 'opacity-50 cursor-not-allowed' : ''}`;
@@ -331,8 +358,15 @@ export default function RunCard({ run, onUpdate }: RunCardProps) {
             </div>
           </div>
         ) : (
-          // For non-completed runs, show all statuses
-          <div className="flex flex-col gap-3 text-sm md:flex-row md:gap-4">
+          // For non-completed runs, show all statuses. With a waitlist: Confirmed, Waitlist, Interested, Out
+          // (stacked on phones; two columns, Waitlist under Confirmed, on wider screens)
+          <div
+            className={
+              hasWaitlist
+                ? 'grid grid-cols-1 gap-3 text-sm sm:grid-flow-col sm:grid-cols-2 sm:grid-rows-2 sm:gap-x-4'
+                : 'flex flex-col gap-3 text-sm md:flex-row md:gap-4'
+            }
+          >
             <div className="flex-1">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-400">
                 {christmas && <TreeIcon />}
@@ -344,6 +378,17 @@ export default function RunCard({ run, onUpdate }: RunCardProps) {
                 </div>
               )}
             </div>
+            {hasWaitlist && run.participants?.waitlist && (
+              <div className="flex-1">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-sky-400">
+                  {christmas && <OrnamentIcon />}
+                  Waitlist · {run.participant_counts?.waitlist || run.participants.waitlist.length}
+                </span>
+                <div className="mt-1.5 space-y-1 text-xs">
+                  {formatParticipantNames(run.participants.waitlist)}
+                </div>
+              </div>
+            )}
             <div className="flex-1">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-amber-400">
                 {christmas && <StarIcon />}
@@ -378,7 +423,7 @@ export default function RunCard({ run, onUpdate }: RunCardProps) {
               Please notify the admin to verify your account in order to RSVP for runs
             </div>
           ) : (
-            <div className="flex gap-2 overflow-hidden">
+            <div className="flex gap-1.5 overflow-hidden sm:gap-2">
               <button
                 onClick={() => handleRsvp('confirmed')}
                 disabled={updating || isConfirmDisabled}
@@ -391,6 +436,17 @@ export default function RunCard({ run, onUpdate }: RunCardProps) {
               >
                 {currentStatus === 'confirmed' ? '✓ Confirmed' : 'Confirm'}
               </button>
+              {showWaitlistButton && (
+                <button
+                  onClick={() => handleRsvp('waitlist')}
+                  disabled={updating}
+                  className={rsvpButtonClass(isOnWaitlist, false, 'blue')}
+                >
+                  {isOnWaitlist
+                    ? `✓ Waitlist${myWaitlistPosition ? ` #${myWaitlistPosition}` : ''}`
+                    : 'Waitlist'}
+                </button>
+              )}
               <button
                 onClick={() => handleRsvp('interested')}
                 disabled={updating}
@@ -431,6 +487,40 @@ export default function RunCard({ run, onUpdate }: RunCardProps) {
             </p>
           )}
         </div>
+      )}
+
+      {waitlistPromptOpen && (
+        <ModalPortal>
+          <div className="modal-overlay">
+            <div className="modal-panel max-w-md animate-rise-in" role="dialog" aria-modal="true">
+              <h4 className="heading-3 mb-2">Join the waitlist</h4>
+              <p className="text-sm leading-relaxed text-zinc-400">
+                You are adding yourself to the waitlist, this is a commitment that you will play if someone drops within 2 hours of the run time. You will receive an email if you are promoted from the waitlist.
+              </p>
+              <div className="mt-6 flex justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setWaitlistPromptOpen(false)}
+                  disabled={updating}
+                  className="btn btn-secondary"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWaitlistPromptOpen(false);
+                    submitRsvp('waitlist');
+                  }}
+                  disabled={updating}
+                  className="btn btn-primary"
+                >
+                  Join Waitlist
+                </button>
+              </div>
+            </div>
+          </div>
+        </ModalPortal>
       )}
 
       {dropPromptStatus && (

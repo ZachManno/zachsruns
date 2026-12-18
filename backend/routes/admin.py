@@ -1,10 +1,18 @@
 from flask import Blueprint, request, jsonify
-from datetime import datetime, date, time
+from datetime import datetime, date, time, timedelta
 from sqlalchemy import func
 import logging
 from database import db
 from models import User, Run, RunParticipant, Announcement, DropRequest
 from middleware import require_admin
+from utils.waitlist import (
+    is_full,
+    waitlist_queue,
+    set_status,
+    fill_from_waitlist,
+    notify_promotions,
+    notify_if_now_full,
+)
 from utils.email import send_account_verified_email, send_account_inactive_email, send_account_active_email, send_run_completed_email, send_run_reminder_email, send_announcement_email, send_spot_opened_email
 
 logger = logging.getLogger(__name__)
@@ -72,10 +80,21 @@ def set_user_active(user_id):
                 RunParticipant.user_id == user.id,
                 Run.is_completed == False
             ).all()
+            affected_runs = {
+                p.run_id: p.run for p in upcoming_participations
+                if p.status == 'confirmed' and p.run
+            }
             for participation in upcoming_participations:
                 db.session.delete(participation)
+            # Their confirmed spots go to the next players on each waitlist
+            promotions = [(run, fill_from_waitlist(run)) for run in affected_runs.values()]
+        else:
+            promotions = []
 
         db.session.commit()
+
+        for run, promoted in promotions:
+            notify_promotions(run, promoted)
 
         if was_active and not is_active:
             try:
@@ -401,10 +420,10 @@ def remind_run(run_id):
         return jsonify({'error': 'reminder_message must be 100 characters or less'}), 400
     
     try:
-        # Get confirmed and interested participants
+        # Get confirmed, interested and waitlisted participants
         participants = RunParticipant.query.filter(
             RunParticipant.run_id == run_id,
-            RunParticipant.status.in_(['confirmed', 'interested'])
+            RunParticipant.status.in_(['confirmed', 'interested', 'waitlist'])
         ).all()
         
         recipients = [p.user for p in participants if p.user]
@@ -441,6 +460,7 @@ def get_run_rsvps(run_id):
     confirmed = []
     interested = []
     out = []
+    waitlist = []
     
     for p in participants:
         user = p.user
@@ -460,6 +480,19 @@ def get_run_rsvps(run_id):
             interested.append(user_data)
         elif p.status == 'out':
             out.append(user_data)
+
+    for position, p in enumerate(waitlist_queue(run), start=1):
+        if not p.user:
+            continue
+        waitlist.append({
+            'id': p.user.id,
+            'username': p.user.username,
+            'first_name': p.user.first_name,
+            'last_name': p.user.last_name,
+            'badge': p.user.badge,
+            'status': 'waitlist',
+            'position': position,
+        })
     
     # Get all verified active users who don't have an RSVP for this run
     available_users = User.query.filter(
@@ -481,7 +514,8 @@ def get_run_rsvps(run_id):
         'participants': {
             'confirmed': confirmed,
             'interested': interested,
-            'out': out
+            'out': out,
+            'waitlist': waitlist
         },
         'available_users': available,
         'capacity': run.capacity
@@ -510,11 +544,11 @@ def admin_set_rsvp(run_id, user_id):
         return jsonify({'error': 'User is inactive and cannot RSVP'}), 400
     
     data = request.get_json()
-    status = data.get('status')  # 'confirmed', 'interested', 'out', or null to remove
+    status = data.get('status')  # 'confirmed', 'interested', 'out', 'waitlist', or null to remove
     
     # Validate status
-    if status is not None and status not in ['confirmed', 'interested', 'out']:
-        return jsonify({'error': 'Status must be confirmed, interested, out, or null'}), 400
+    if status is not None and status not in ['confirmed', 'interested', 'out', 'waitlist']:
+        return jsonify({'error': 'Status must be confirmed, interested, out, waitlist, or null'}), 400
     
     try:
         # Find existing participant record
@@ -523,13 +557,18 @@ def admin_set_rsvp(run_id, user_id):
             user_id=user_id
         ).first()
         
+        was_confirmed = participant is not None and participant.status == 'confirmed'
+
         if status is None:
             # Remove RSVP entirely
             if participant:
                 db.session.delete(participant)
             for drop in DropRequest.query.filter_by(run_id=run_id, user_id=user_id, status='pending').all():
                 drop.resolve('cancelled', request.current_user.id)
+            promoted = fill_from_waitlist(run) if was_confirmed else []
             db.session.commit()
+            db.session.refresh(run)
+            notify_promotions(run, promoted)
             return jsonify({
                 'message': 'RSVP removed successfully',
                 'run': run.to_dict()
@@ -547,21 +586,32 @@ def admin_set_rsvp(run_id, user_id):
                 if current_confirmed_count >= run.capacity:
                     return jsonify({'error': 'Run is at capacity'}), 400
         
+        if status == 'waitlist' and was_confirmed:
+            return jsonify({'error': 'Move a confirmed player to Interested or Out first'}), 400
+        if status == 'waitlist' and not is_full(run):
+            return jsonify({'error': 'The run has open spots. Confirm them instead.'}), 400
+
+        was_full = is_full(run)
         if participant:
-            participant.status = status
-            participant.updated_at = datetime.utcnow()
+            set_status(participant, status)
         else:
             participant = RunParticipant(
                 run_id=run_id,
                 user_id=user_id,
-                status=status
+                status=status,
+                waitlisted_at=datetime.utcnow() if status == 'waitlist' else None,
             )
             db.session.add(participant)
 
         for drop in DropRequest.query.filter_by(run_id=run_id, user_id=user_id, status='pending').all():
             drop.resolve('cancelled', request.current_user.id)
-        
+
+        promoted = fill_from_waitlist(run) if was_confirmed and status != 'confirmed' else []
         db.session.commit()
+
+        db.session.refresh(run)
+        notify_promotions(run, promoted)
+        notify_if_now_full(run, was_full)
         
         return jsonify({
             'message': 'RSVP updated successfully',
@@ -571,6 +621,47 @@ def admin_set_rsvp(run_id, user_id):
         db.session.rollback()
         logger.error(f"Failed to update RSVP: {str(e)}")
         return jsonify({'error': 'Failed to update RSVP'}), 500
+
+
+@admin_bp.route('/runs/<run_id>/waitlist/<user_id>/move', methods=['POST'])
+@require_admin
+def move_waitlist(run_id, user_id):
+    """Move a waitlisted player one place up or down the line."""
+    run = Run.query.get(run_id)
+    if not run:
+        return jsonify({'error': 'Run not found'}), 404
+    if run.is_completed:
+        return jsonify({'error': 'Cannot change RSVP for completed run'}), 400
+
+    direction = (request.get_json() or {}).get('direction')
+    if direction not in ('up', 'down'):
+        return jsonify({'error': "Direction must be 'up' or 'down'"}), 400
+
+    queue = waitlist_queue(run)
+    index = next((i for i, p in enumerate(queue) if p.user_id == user_id), None)
+    if index is None:
+        return jsonify({'error': 'User is not on the waitlist'}), 404
+
+    other_index = index - 1 if direction == 'up' else index + 1
+    if other_index < 0 or other_index >= len(queue):
+        return jsonify({'message': 'Already at that end of the waitlist'}), 200
+
+    try:
+        # Give every entry a distinct time, then swap the two neighbours
+        times = [p.waitlisted_at or p.updated_at or datetime.utcnow() for p in queue]
+        for i in range(1, len(times)):
+            if times[i] <= times[i - 1]:
+                times[i] = times[i - 1] + timedelta(microseconds=1)
+        times[index], times[other_index] = times[other_index], times[index]
+        for p, t in zip(queue, times):
+            p.waitlisted_at = t
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        logger.error(f"Failed to reorder waitlist: {str(e)}")
+        return jsonify({'error': 'Failed to reorder waitlist'}), 500
+
+    return jsonify({'message': 'Waitlist updated'}), 200
 
 
 @admin_bp.route('/drop-requests', methods=['GET'])
@@ -622,17 +713,22 @@ def approve_drop_request(request_id):
     requested_status = drop.requested_status
 
     try:
-        participant.status = requested_status
-        participant.updated_at = datetime.utcnow()
+        set_status(participant, requested_status)
         drop.resolve('approved', request.current_user.id)
+        promoted = fill_from_waitlist(run)
         db.session.commit()
     except Exception as e:
         db.session.rollback()
         logger.error(f"Failed to approve drop request: {str(e)}")
         return jsonify({'error': 'Failed to approve drop request'}), 500
 
+    db.session.refresh(run)
+    if promoted:
+        # The spot went straight to the waitlist, so there is no open spot to announce
+        notify_promotions(run, promoted)
+        return jsonify({'message': 'Drop request approved'}), 200
+
     try:
-        db.session.refresh(run)
         participants = RunParticipant.query.filter(
             RunParticipant.run_id == run.id,
             RunParticipant.status.in_(['confirmed', 'interested']),

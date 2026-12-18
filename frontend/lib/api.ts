@@ -144,7 +144,7 @@ export const runsApi = {
 
   updateRsvp: async (
     runId: string,
-    status: 'confirmed' | 'interested' | 'out',
+    status: 'confirmed' | 'interested' | 'out' | 'waitlist',
     confirmLateDrop = false
   ) => {
     return fetchApi<{ message: string; run: Run; pending_drop?: boolean }>(`/api/runs/${runId}/rsvp`, {
@@ -383,6 +383,7 @@ export const adminApi = {
         confirmed: Array<{ id: string; username: string; first_name?: string; last_name?: string; badge?: string; status: string }>;
         interested: Array<{ id: string; username: string; first_name?: string; last_name?: string; badge?: string; status: string }>;
         out: Array<{ id: string; username: string; first_name?: string; last_name?: string; badge?: string; status: string }>;
+        waitlist: Array<{ id: string; username: string; first_name?: string; last_name?: string; badge?: string; status: string; position: number }>;
       };
       available_users: Array<{ id: string; username: string; first_name?: string; last_name?: string; badge?: string }>;
       capacity: number | null;
@@ -407,7 +408,11 @@ export const adminApi = {
     });
   },
 
-  setUserRsvp: async (runId: string, userId: string, status: 'confirmed' | 'interested' | 'out' | null) => {
+  setUserRsvp: async (
+    runId: string,
+    userId: string,
+    status: 'confirmed' | 'interested' | 'out' | 'waitlist' | null
+  ) => {
     return fetchApi<{ message: string; run: Run }>(
       `/api/admin/runs/${runId}/rsvp/${userId}`,
       {
@@ -415,6 +420,13 @@ export const adminApi = {
         body: JSON.stringify({ status }),
       }
     );
+  },
+
+  moveWaitlist: async (runId: string, userId: string, direction: 'up' | 'down') => {
+    return fetchApi<{ message: string }>(`/api/admin/runs/${runId}/waitlist/${userId}/move`, {
+      method: 'POST',
+      body: JSON.stringify({ direction }),
+    });
   },
 };
 

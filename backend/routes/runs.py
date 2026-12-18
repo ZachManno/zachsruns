@@ -13,6 +13,14 @@ from utils.email import (
 from utils.run_access import get_optional_user_from_request, user_can_view_runs
 from utils.drop_requests import serialize_run_for_viewer
 from utils.app_time import local_today
+from utils.waitlist import (
+    is_full,
+    waitlist_queue,
+    set_status,
+    fill_from_waitlist,
+    notify_promotions,
+    notify_if_now_full,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -235,7 +243,12 @@ def update_run(run_id):
             else:
                 run.cost = None
         
+        promoted = fill_from_waitlist(run) if 'capacity' in changes else []
         db.session.commit()
+
+        if promoted:
+            db.session.refresh(run)
+            notify_promotions(run, promoted)
         
         # Send modification email if any changes detected (fire-and-forget)
         if changes:
@@ -245,7 +258,7 @@ def update_run(run_id):
                 # Get confirmed and interested participants
                 participants = RunParticipant.query.filter(
                     RunParticipant.run_id == run_id,
-                    RunParticipant.status.in_(['confirmed', 'interested'])
+                    RunParticipant.status.in_(['confirmed', 'interested', 'waitlist'])
                 ).all()
                 recipients = [p.user for p in participants if p.user]
                 send_run_modified_email(run, recipients, changes)
@@ -290,7 +303,7 @@ def delete_run(run_id):
         # Get confirmed and interested participants before deleting
         participants = RunParticipant.query.filter(
             RunParticipant.run_id == run_id,
-            RunParticipant.status.in_(['confirmed', 'interested'])
+            RunParticipant.status.in_(['confirmed', 'interested', 'waitlist'])
         ).all()
         recipients = [p.user for p in participants if p.user]
         
@@ -361,8 +374,24 @@ def update_rsvp(run_id):
     data = request.get_json()
     status = data.get('status')
     
-    if status not in ['confirmed', 'interested', 'out']:
-        return jsonify({'error': 'Status must be confirmed, interested, or out'}), 400
+    if status not in ['confirmed', 'interested', 'out', 'waitlist']:
+        return jsonify({'error': 'Status must be confirmed, interested, out, or waitlist'}), 400
+
+    if status == 'waitlist':
+        existing = RunParticipant.query.filter_by(
+            run_id=run_id,
+            user_id=request.current_user.id
+        ).first()
+        if existing and existing.status == 'confirmed':
+            return jsonify({'error': "You're already confirmed for this run"}), 400
+        if existing and existing.status == 'waitlist':
+            # Already in line: keep their place
+            return jsonify({
+                'message': 'Already on the waitlist',
+                'run': serialize_run_for_viewer(run, request.current_user)
+            }), 200
+        if not is_full(run):
+            return jsonify({'error': 'This run still has open spots. Confirm instead.'}), 400
     
     # Check capacity if trying to confirm
     if status == 'confirmed' and run.capacity:
@@ -382,6 +411,8 @@ def update_rsvp(run_id):
         if not existing_participant or existing_participant.status != 'confirmed':
             if current_confirmed_count >= run.capacity:
                 return jsonify({'error': 'Run is at capacity'}), 400
+            if waitlist_queue(run):
+                return jsonify({'error': 'Players are on the waitlist for this run'}), 400
     
     try:
         participant = RunParticipant.query.filter_by(
@@ -445,18 +476,24 @@ def update_rsvp(run_id):
         ).all():
             pending.resolve('cancelled', request.current_user.id)
 
+        was_full = is_full(run)
         if participant:
-            participant.status = status
-            participant.updated_at = datetime.utcnow()
+            set_status(participant, status)
         else:
             participant = RunParticipant(
                 run_id=run_id,
                 user_id=request.current_user.id,
-                status=status
+                status=status,
+                waitlisted_at=datetime.utcnow() if status == 'waitlist' else None,
             )
             db.session.add(participant)
-        
+
+        promoted = fill_from_waitlist(run) if leaving_confirmed else []
         db.session.commit()
+
+        db.session.refresh(run)
+        notify_promotions(run, promoted)
+        notify_if_now_full(run, was_full)
         
         return jsonify({
             'message': 'RSVP updated successfully',

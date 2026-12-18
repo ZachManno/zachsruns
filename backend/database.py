@@ -99,6 +99,21 @@ def init_db(app):
         except Exception:
             db.session.rollback()
         
+        # Waitlist columns on run_participants
+        try:
+            db.session.execute(db.text('ALTER TABLE run_participants ADD COLUMN waitlisted_at TIMESTAMP'))
+            db.session.commit()
+            print("Added waitlisted_at column to run_participants table")
+        except Exception:
+            db.session.rollback()
+
+        try:
+            db.session.execute(db.text('ALTER TABLE run_participants ADD COLUMN promoted_late BOOLEAN NOT NULL DEFAULT FALSE'))
+            db.session.commit()
+            print("Added promoted_late column to run_participants table")
+        except Exception:
+            db.session.rollback()
+
         # Clear all data for first release (remove this section after initial deployment)
         # This ensures a clean database state for the first release
         # COMMENTED OUT - Database clearing disabled

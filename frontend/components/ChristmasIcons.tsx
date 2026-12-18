@@ -62,3 +62,14 @@ export function HollyIcon({ className = 'h-5 w-8' }: IconProps) {
     </svg>
   );
 }
+
+export function OrnamentIcon({ className = 'h-3.5 w-3.5' }: IconProps) {
+  return (
+    <svg viewBox="0 0 16 16" className={className} aria-hidden>
+      <rect x="6.6" y="1.6" width="2.8" height="2" rx="0.4" fill="#F4C430" />
+      <circle cx="8" cy="9.4" r="5.4" fill="#4DABF7" stroke="#1C7ED6" strokeWidth="0.7" />
+      <path d="M3.2 8.4 Q8 10.6 12.8 8.4" stroke="#E7F5FF" strokeWidth="0.9" fill="none" />
+      <circle cx="6" cy="7.4" r="1" fill="#E7F5FF" opacity="0.7" />
+    </svg>
+  );
+}

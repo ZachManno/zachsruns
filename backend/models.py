@@ -241,6 +241,10 @@ class Run(db.Model):
                 )
                 interested_participants_list = [p for p in self.participants if p.status == 'interested']
                 out_participants_list = [p for p in self.participants if p.status == 'out']
+                waitlist_participants_list = sorted(
+                    [p for p in self.participants if p.status == 'waitlist'],
+                    key=lambda p: p.waitlisted_at or p.updated_at or datetime.utcnow()
+                )
                 no_show_participants_list = [p for p in self.participants if p.no_show]
                 
                 # Get participant user objects with names (confirmed in sorted order)
@@ -264,15 +268,17 @@ class Run(db.Model):
                 else:
                     result['cost'] = round(float(self.cost), 2) if self.cost else None
                 
-                confirmed = [{'username': u.username, 'first_name': u.first_name, 'last_name': u.last_name, 'badge': u.badge, 'attended': p.attended, 'no_show': p.no_show, 'pending_drop_status': pending_by_user_id.get(u.id)} for u, p in zip(confirmed_users, confirmed_participants_list)]
+                confirmed = [{'username': u.username, 'first_name': u.first_name, 'last_name': u.last_name, 'badge': u.badge, 'attended': p.attended, 'no_show': p.no_show, 'pending_drop_status': pending_by_user_id.get(u.id), 'late_waitlist_add': bool(p.promoted_late)} for u, p in zip(confirmed_users, confirmed_participants_list)]
                 interested = [{'username': u.username, 'first_name': u.first_name, 'last_name': u.last_name, 'badge': u.badge, 'attended': p.attended, 'no_show': p.no_show} for u, p in zip(interested_users, interested_participants_list)]
                 out = [{'username': u.username, 'first_name': u.first_name, 'last_name': u.last_name, 'badge': u.badge, 'attended': p.attended, 'no_show': p.no_show} for u, p in zip(out_users, out_participants_list)]
+                waitlist = [{'username': p.user.username, 'first_name': p.user.first_name, 'last_name': p.user.last_name, 'badge': p.user.badge, 'position': i + 1} for i, p in enumerate(waitlist_participants_list) if p.user]
                 no_show = [{'username': p.user.username, 'first_name': p.user.first_name, 'last_name': p.user.last_name, 'badge': p.user.badge, 'attended': False, 'no_show': True} for p in no_show_participants_list]
                 
                 result['participants'] = {
                     'confirmed': confirmed,
                     'interested': interested,
                     'out': out,
+                    'waitlist': waitlist,
                     'no_show': no_show
                 }
                 
@@ -280,6 +286,7 @@ class Run(db.Model):
                     'confirmed': len(confirmed),
                     'interested': len(interested),
                     'out': len(out),
+                    'waitlist': len(waitlist),
                     'no_show': len(no_show)
                 }
         
@@ -291,9 +298,13 @@ class RunParticipant(db.Model):
     id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     run_id = db.Column(db.String(36), db.ForeignKey('runs.id'), nullable=False)
     user_id = db.Column(db.String(36), db.ForeignKey('users.id'), nullable=False)
-    status = db.Column(db.String(20), nullable=False)  # 'confirmed', 'interested', 'out'
+    status = db.Column(db.String(20), nullable=False)  # 'confirmed', 'interested', 'out', 'waitlist'
     attended = db.Column(db.Boolean, default=False, nullable=False)
     no_show = db.Column(db.Boolean, default=False, nullable=False)
+    # Waitlist order: set when the player joins the waitlist, swapped when an admin reorders it
+    waitlisted_at = db.Column(db.DateTime, nullable=True)
+    # Promoted from the waitlist within 2 hours of start ("Late notice waitlist add")
+    promoted_late = db.Column(db.Boolean, default=False, nullable=False)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
     
     # Relationships
@@ -310,6 +321,8 @@ class RunParticipant(db.Model):
             'status': self.status,
             'attended': self.attended,
             'no_show': self.no_show,
+            'waitlisted_at': self.waitlisted_at.isoformat() if self.waitlisted_at else None,
+            'promoted_late': bool(self.promoted_late),
             'updated_at': self.updated_at.isoformat() if self.updated_at else None
         }
 
