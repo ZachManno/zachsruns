@@ -32,6 +32,17 @@ export interface User {
   created_at: string;
   run_count?: number;
   private_group_count?: number;
+  // Automatic badges (public runs only); sent by community, /auth/me and public profile endpoints
+  achievements?: Achievements;
+}
+
+export interface Achievements {
+  runs: number;
+  current_streak: number;
+  best_streak: number;
+  top_milestone: number | null;
+  streak_badge: number | null;
+  earned: { milestones: number[]; streaks: number[] };
 }
 
 export interface Run {
@@ -59,12 +70,12 @@ export interface Run {
   private_group_name?: string;
   guest_attendees?: string[];
   participants?: {
-    confirmed?: Array<{username: string; first_name?: string; last_name?: string; badge?: string; attended?: boolean; no_show?: boolean; pending_drop_status?: 'interested' | 'out' | null; late_waitlist_add?: boolean}>;
-    interested?: Array<{username: string; first_name?: string; last_name?: string; badge?: string; attended?: boolean; no_show?: boolean}>;
-    out?: Array<{username: string; first_name?: string; last_name?: string; badge?: string; attended?: boolean; no_show?: boolean}>;
-    waitlist?: Array<{username: string; first_name?: string; last_name?: string; badge?: string; position: number}>;
-    no_show?: Array<{username: string; first_name?: string; last_name?: string; badge?: string; attended?: boolean; no_show?: boolean}>;
-    attended?: Array<{username: string; first_name?: string; last_name?: string; badge?: string; attended?: boolean}>;
+    confirmed?: Array<{username: string; first_name?: string; last_name?: string; badge?: string; top_milestone?: number | null; streak_badge?: number | null; attended?: boolean; no_show?: boolean; pending_drop_status?: 'interested' | 'out' | null; late_waitlist_add?: boolean}>;
+    interested?: Array<{username: string; first_name?: string; last_name?: string; badge?: string; top_milestone?: number | null; streak_badge?: number | null; attended?: boolean; no_show?: boolean}>;
+    out?: Array<{username: string; first_name?: string; last_name?: string; badge?: string; top_milestone?: number | null; streak_badge?: number | null; attended?: boolean; no_show?: boolean}>;
+    waitlist?: Array<{username: string; first_name?: string; last_name?: string; badge?: string; top_milestone?: number | null; streak_badge?: number | null; position: number}>;
+    no_show?: Array<{username: string; first_name?: string; last_name?: string; badge?: string; top_milestone?: number | null; streak_badge?: number | null; attended?: boolean; no_show?: boolean}>;
+    attended?: Array<{username: string; first_name?: string; last_name?: string; badge?: string; top_milestone?: number | null; streak_badge?: number | null; attended?: boolean}>;
   };
   participant_counts?: {
     confirmed?: number;
@@ -129,6 +140,7 @@ export interface GroupCommunityMember {
   runs_attended_count: number;
   attendance_rate?: number;
   added_at?: string;
+  achievements?: Achievements;
 }
 
 export interface Announcement {

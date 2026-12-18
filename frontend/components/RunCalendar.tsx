@@ -138,7 +138,7 @@ export default function RunCalendar({ userId }: { userId: string }) {
 
   return (
     <div className="mt-6 border-t border-court-800 pt-6">
-      <h2 className="heading-3 mb-3">Runs Calendar</h2>
+      <h2 className="heading-3 mb-3">Runs</h2>
 
       {days === null ? (
         <p className="text-sm text-zinc-500">Loading...</p>

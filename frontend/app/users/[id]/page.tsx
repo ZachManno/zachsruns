@@ -8,6 +8,7 @@ import { User } from '@/types';
 import BadgeIcon from '@/components/BadgeIcon';
 import RunStats from '@/components/RunStats';
 import RunCalendar from '@/components/RunCalendar';
+import BadgeCase from '@/components/BadgeCase';
 import Link from 'next/link';
 
 export default function UserProfilePage() {
@@ -130,6 +131,7 @@ export default function UserProfilePage() {
           </div>
 
           <RunStats user={user} />
+          <BadgeCase achievements={user.achievements} />
           <RunCalendar userId={user.id} />
         </div>
       </div>

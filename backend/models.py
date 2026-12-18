@@ -26,7 +26,7 @@ class User(db.Model):
     # Relationships
     referrer = db.relationship('User', remote_side=[id], backref='referred_users')
     
-    def to_dict(self, include_no_shows=False, include_year_stats=False):
+    def to_dict(self, include_no_shows=False, include_year_stats=False, achievements=None):
         from models import Run, RunParticipant
         # Public-only stats: count completed public runs and this user's attendance in them
         total_public_completed = Run.query.filter(
@@ -91,6 +91,10 @@ class User(db.Model):
             result['year_attendance_rate'] = (
                 round(year_attended / year_public_completed * 100, 1) if year_public_completed > 0 else None
             )
+
+        # Automatic badges, when the caller computed them (community + profile pages)
+        if achievements is not None:
+            result['achievements'] = achievements
 
         # Only include no_shows_count if explicitly requested (for admin/internal use)
         if include_no_shows:
@@ -289,6 +293,16 @@ class Run(db.Model):
                     'waitlist': len(waitlist),
                     'no_show': len(no_show)
                 }
+
+            # Automatic badges (public runs only) for each name on the roster
+            from utils.achievements import compute_achievements
+            achievements = compute_achievements([p.user_id for p in self.participants])
+            by_username = {p.user.username: achievements.get(p.user_id) for p in self.participants if p.user}
+            for entries in result['participants'].values():
+                for entry in entries:
+                    a = by_username.get(entry.get('username'))
+                    entry['top_milestone'] = a['top_milestone'] if a else None
+                    entry['streak_badge'] = a['streak_badge'] if a else None
         
         return result
 

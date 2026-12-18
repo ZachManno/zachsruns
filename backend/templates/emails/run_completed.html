@@ -19,6 +19,25 @@
     {% endif %}
 </div>
 
+{% if unlocked %}
+<div style="background-color: #fff5f0; border: 1px solid #ffd9c7; padding: 18px; border-radius: 8px; margin: 20px 0; text-align: center;">
+    <h3 style="margin: 0 0 12px; color: #333333;">{% if unlocked|length > 1 %}New badges unlocked!{% else %}New badge unlocked!{% endif %}</h3>
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center">
+        <tr>
+            {% for b in unlocked %}
+            <td style="padding: 0 12px; text-align: center; vertical-align: top;">
+                <img src="{{ b.image_url }}" width="72" height="72" alt="{{ b.label }} badge" style="display: block; margin: 0 auto 6px; border: 0;">
+                <span style="font-size: 14px; font-weight: 600; color: #333333; white-space: nowrap;">{{ b.label }}</span>
+            </td>
+            {% endfor %}
+        </tr>
+    </table>
+    <p style="margin: 14px 0 0;">
+        <a href="{{ frontend_url }}/profile" style="color: #ff6b35; font-weight: 600; text-decoration: none;">View your badges →</a>
+    </p>
+</div>
+{% endif %}
+
 <p>
     <a href="{{ frontend_url }}/" class="button">View Runs →</a>
 </p>

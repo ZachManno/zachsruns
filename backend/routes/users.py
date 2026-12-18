@@ -103,8 +103,10 @@ def get_user_profile(user_id):
         return jsonify({'error': 'User not found'}), 404
     
     # Return public profile (excludes no_shows_count by default)
+    from utils.achievements import compute_achievements
+    achievements = compute_achievements([user.id]).get(user.id)
     return jsonify({
-        'user': user.to_dict(include_no_shows=False, include_year_stats=True)
+        'user': user.to_dict(include_no_shows=False, include_year_stats=True, achievements=achievements)
     }), 200
 
 @users_bp.route('/<user_id>/attendance', methods=['GET'])
@@ -139,11 +141,13 @@ def get_community():
     """Get all users for community page, grouped by badge"""
     # Get all users - stats are already in to_dict()
     users = User.query.all()
+    from utils.achievements import compute_achievements
+    achievements = compute_achievements([u.id for u in users])
     
     # Convert to dict with run_count (using runs_attended_count)
     user_data = []
     for user in users:
-        user_dict = user.to_dict(include_year_stats=True)
+        user_dict = user.to_dict(include_year_stats=True, achievements=achievements.get(user.id))
         user_dict['run_count'] = user_dict['runs_attended_count']
         user_data.append(user_dict)
     

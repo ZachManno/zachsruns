@@ -380,12 +380,28 @@ def complete_run(run_id):
             for user_id in all_affected_users:
                 utils_stats.recalculate_user_stats(user_id)
         
+        # Badges this run unlocked (public runs only): compare with the run left out
+        unlocked_by_user = {}
+        if not run.private_group_id:
+            try:
+                from utils.achievements import compute_achievements, newly_earned, clear_cache
+                clear_cache()
+                ids = attended_user_ids + extra_attendees
+                before = compute_achievements(ids, exclude_run_id=run.id)
+                after = compute_achievements(ids)
+                for uid, achieved in after.items():
+                    unlocked = newly_earned(before.get(uid), achieved)
+                    if unlocked:
+                        unlocked_by_user[uid] = unlocked
+            except Exception as e:
+                logger.error(f"Failed to work out unlocked badges: {str(e)}")
+
         # Send completion email to all attendees
         try:
             # Ensure location relationship is loaded
             db.session.refresh(run)
             attended_users = User.query.filter(User.id.in_(attended_user_ids + extra_attendees)).all()
-            send_run_completed_email(run, attended_users)
+            send_run_completed_email(run, attended_users, unlocked_by_user=unlocked_by_user)
         except Exception as e:
             # Log error but don't fail completion
             logger.error(f"Failed to send completion emails: {str(e)}")

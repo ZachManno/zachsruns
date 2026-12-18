@@ -6,6 +6,7 @@ import { useRouter, useParams } from 'next/navigation';
 import { privateGroupsApi } from '@/lib/api';
 import { PrivateGroup, GroupCommunityMember } from '@/types';
 import BadgeIcon from '@/components/BadgeIcon';
+import { RosterAchievements } from '@/components/AchievementBadge';
 import Link from 'next/link';
 
 export default function PrivateGroupCommunityPage() {
@@ -117,6 +118,11 @@ export default function PrivateGroupCommunityPage() {
                     {member.badge && (
                       <BadgeIcon badge={member.badge as 'regular' | 'plus_one'} size="small" />
                     )}
+                    <RosterAchievements
+                      topMilestone={member.achievements?.top_milestone}
+                      streakBadge={member.achievements?.streak_badge}
+                      size={18}
+                    />
                   </p>
                   <p className="truncate text-xs text-zinc-500">@{member.username}</p>
                 </div>

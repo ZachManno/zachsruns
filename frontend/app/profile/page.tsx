@@ -12,6 +12,7 @@ import RunCard from '@/components/RunCard';
 import BadgeIcon from '@/components/BadgeIcon';
 import RunStats from '@/components/RunStats';
 import RunCalendar from '@/components/RunCalendar';
+import BadgeCase from '@/components/BadgeCase';
 import SeasonalEmptyArt from '@/components/SeasonalEmptyArt';
 import { useSkin } from '@/context/SkinContext';
 
@@ -119,6 +120,7 @@ export default function ProfilePage() {
           </div>
 
           <RunStats user={user} />
+          <BadgeCase achievements={user.achievements} />
           <RunCalendar userId={user.id} />
         </div>
 

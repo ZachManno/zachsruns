@@ -587,8 +587,14 @@ def send_run_reminder_email(run, recipients, reminder_message):
 
 
 @_batched_send
-def send_run_completed_email(run, attendees):
-    """Send completion summary email to all attendees"""
+def send_run_completed_email(run, attendees, unlocked_by_user=None):
+    """Send completion summary email to all attendees.
+
+    unlocked_by_user: optional {user_id: [{'kind': 'runs'|'streak', 'n': 5}, ...]} of badges
+    this run unlocked; those players get a "New badge unlocked" block.
+    """
+    from utils.achievements import badge_label
+    unlocked_by_user = unlocked_by_user or {}
     # Filter recipients for local testing
     attendees = _filter_recipients_for_local(attendees)
     attendees = _filter_active_recipients(attendees)
@@ -602,15 +608,23 @@ def send_run_completed_email(run, attendees):
     attended_count = len(attendees)
     
     for index, user in enumerate(attendees):
+        unlocked = [
+            {**b, 'label': badge_label(b['kind'], b['n']),
+             'image_url': f"{FRONTEND_URL}/images/badges/{b['kind']}-{b['n']}.png"}
+            for b in unlocked_by_user.get(user.id, [])
+        ]
         html_content = render_email_template(
             'run_completed.html',
             run=run,
             user=user,
             location_name=location_name,
             attended_count=attended_count,
-            frontend_url=FRONTEND_URL
+            frontend_url=FRONTEND_URL,
+            unlocked=unlocked,
         )
         text_content = f"Run Completed: {run.title}\n\nDate: {run.date.strftime('%B %d, %Y')}\nLocation: {location_name}\n\nVisit {FRONTEND_URL} to see the summary."
+        if unlocked:
+            text_content += "\n\nNew badge unlocked: " + ", ".join(b['label'] for b in unlocked) + f"\nSee your badges: {FRONTEND_URL}/profile"
         
         if send_email(
             to=user.email,

@@ -7,6 +7,7 @@ import { isLateDropWindow } from '@/lib/dropLock';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import BadgeIcon from './BadgeIcon';
+import { RosterAchievements } from './AchievementBadge';
 import ModalPortal from './ModalPortal';
 import { useSkin } from '@/context/SkinContext';
 import { TreeIcon, StarIcon, SnowflakeIcon, HollyIcon, OrnamentIcon } from './ChristmasIcons';
@@ -162,7 +163,7 @@ export default function RunCard({ run, onUpdate }: RunCardProps) {
 
   // Helper function to format participant names with badges
   const formatParticipantNames = (
-    participants: Array<{username: string; first_name?: string; last_name?: string; badge?: string; pending_drop_status?: 'interested' | 'out' | null; late_waitlist_add?: boolean; position?: number}>
+    participants: Array<{username: string; first_name?: string; last_name?: string; badge?: string; pending_drop_status?: 'interested' | 'out' | null; late_waitlist_add?: boolean; position?: number; top_milestone?: number | null; streak_badge?: number | null}>
   ) => {
     if (!participants || participants.length === 0) return null;
     
@@ -188,6 +189,7 @@ export default function RunCard({ run, onUpdate }: RunCardProps) {
           )}
           <span className="text-zinc-300">{displayName}</span>
           {p.badge && <BadgeIcon badge={p.badge as any} size="small" />}
+          <RosterAchievements topMilestone={p.top_milestone} streakBadge={p.streak_badge} />
           {p.pending_drop_status && (
             <span className="rounded border border-amber-500/35 bg-amber-500/10 px-1 py-0.5 text-[10px] font-semibold leading-none text-amber-300">
               Drop pending

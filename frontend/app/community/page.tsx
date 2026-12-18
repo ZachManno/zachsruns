@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { usersApi } from '@/lib/api';
 import { User } from '@/types';
 import BadgeIcon from '@/components/BadgeIcon';
+import { RosterAchievements } from '@/components/AchievementBadge';
 import PageHeader from '@/components/PageHeader';
 
 // One set of run stats on a player card: label, run count, attendance rate
@@ -111,6 +112,11 @@ export default function CommunityPage() {
               <p className="flex items-center gap-1.5 truncate font-semibold text-ink">
                 {displayName}
                 {user.badge && <BadgeIcon badge={user.badge} size="small" />}
+                <RosterAchievements
+                  topMilestone={user.achievements?.top_milestone}
+                  streakBadge={user.achievements?.streak_badge}
+                  size={18}
+                />
               </p>
               <p className="truncate text-xs text-zinc-500">@{user.username}</p>
               {user.badge === 'plus_one' && user.referrer && (

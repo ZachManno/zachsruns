@@ -118,6 +118,10 @@ def get_group_community(group_id):
         Run.is_completed == True
     ).count()
     
+    # Automatic badges follow public runs only, same as everywhere else
+    from utils.achievements import compute_achievements
+    achievements = compute_achievements([m.user_id for m in members])
+
     member_stats = []
     for member in members:
         user = member.user
@@ -142,9 +146,10 @@ def get_group_community(group_id):
             'badge': user.badge,
             'runs_attended_count': group_attended,
             'attendance_rate': round(attendance_rate, 1) if attendance_rate is not None else None,
-            'added_at': member.added_at.isoformat() if member.added_at else None
+            'added_at': member.added_at.isoformat() if member.added_at else None,
+            'achievements': achievements.get(user.id),
         })
-    
+
     member_stats.sort(key=lambda x: (x.get('first_name') or x.get('username', '')).lower())
     
     return jsonify({
